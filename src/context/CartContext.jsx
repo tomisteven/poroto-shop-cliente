@@ -134,13 +134,26 @@ export const CartProvider = ({ children }) => {
     setDiscount(0);
   }, []);
 
+  const updateItemPrice = useCallback((cartItemId, newUnitPrice) => {
+    const price = Number(newUnitPrice);
+    if (!Number.isFinite(price) || price < 0) return;
+    setCartItems((prev) =>
+      prev.map((x) =>
+        x.cartItemId === cartItemId
+          ? { ...x, precioVenta: price, precioUnitario: price, subtotal: price * x.cantidad }
+          : x
+      )
+    );
+  }, []);
+
   const cartSubtotal = useMemo(() => cartItems.reduce((acc, item) => acc + item.subtotal, 0), [cartItems]);
   const cartTotal = useMemo(() => cartSubtotal - (cartSubtotal * (discount / 100)), [cartSubtotal, discount]);
 
   const value = useMemo(() => ({
     cartItems, addToCart, updateQuantity, removeFromCart, clearCart,
+    updateItemPrice,
     discount, setDiscount, cartSubtotal, cartTotal
-  }), [cartItems, addToCart, updateQuantity, removeFromCart, clearCart, discount, cartSubtotal, cartTotal]);
+  }), [cartItems, addToCart, updateQuantity, removeFromCart, clearCart, updateItemPrice, discount, cartSubtotal, cartTotal]);
 
   return (
     <CartContext.Provider value={value}>

@@ -36,8 +36,11 @@ import {
   MessageSquare,
   Settings,
   Banknote,
-  Percent
+  Percent,
+  Minus,
+  Plus
 } from 'lucide-react';
+import { FONT_SCALES, getFontScale, saveFontScale, stepFontScale } from '../utils/fontScale';
 
 const UPDATES = [
   {
@@ -256,6 +259,14 @@ const Layout = () => {
   const [dontShowAgain, setDontShowAgain] = useState(false);
   const [menuSearch, setMenuSearch] = useState('');
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
+  const [fontScale, setFontScale] = useState(getFontScale);
+
+  const changeFontScale = (direction) => {
+    const next = stepFontScale(fontScale, direction);
+    if (next === fontScale) return;
+    saveFontScale(next);
+    setFontScale(next);
+  };
 
   const menuGroups = useMemo(() => buildMenuGroups(user?.rol === 'admin'), [user?.rol]);
 
@@ -354,6 +365,28 @@ const Layout = () => {
         </nav>
 
         <div className="border-t border-stone-800">
+          <div className={`px-2 py-2 flex items-center gap-1 justify-between ${sidebarExpanded ? 'md:justify-between' : 'md:justify-center'} border-b border-stone-800/50`}>
+            <span className={`text-[10px] text-stone-500 font-bold uppercase tracking-wider whitespace-nowrap ${sidebarExpanded ? 'md:inline' : 'md:hidden'} inline`}>Texto</span>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                onClick={() => changeFontScale(-1)}
+                disabled={fontScale <= FONT_SCALES[0]}
+                title="Achicar letra"
+                className="p-1 rounded-md bg-stone-800 hover:bg-stone-700 text-textMuted hover:text-textLight disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              >
+                <Minus size={12} />
+              </button>
+              <span className={`text-[10px] text-textMuted font-mono w-9 text-center ${sidebarExpanded ? 'md:inline' : 'md:hidden'} inline`}>{Math.round(fontScale * 100)}%</span>
+              <button
+                onClick={() => changeFontScale(1)}
+                disabled={fontScale >= FONT_SCALES[FONT_SCALES.length - 1]}
+                title="Agrandar letra"
+                className="p-1 rounded-md bg-stone-800 hover:bg-stone-700 text-textMuted hover:text-textLight disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              >
+                <Plus size={12} />
+              </button>
+            </div>
+          </div>
           <div className={`px-3 py-2 flex items-center gap-2.5 justify-start ${sidebarExpanded ? 'md:justify-start' : 'md:justify-center'} border-b border-stone-800/50 shrink-0`}>
             <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-primary to-primaryDark flex items-center justify-center text-[11px] font-bold text-white shrink-0">
               {user?.nombre?.charAt(0).toUpperCase()}
