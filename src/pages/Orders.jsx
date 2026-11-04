@@ -51,6 +51,7 @@ const Pedidos = () => {
     try {
       await api.patch(`/orders/${orderId}/estado`, { estado: newStatus });
       fetchOrders();
+      window.dispatchEvent(new Event('poroto:orders-updated'));
       if (selectedOrder?._id === orderId) {
         setSelectedOrder((prev) => ({ ...prev, estado: newStatus }));
       }
@@ -65,6 +66,8 @@ const Pedidos = () => {
       if (!order.leido) {
         await api.patch(`/orders/${order._id}/read`);
         setOrders((prev) => prev.map((o) => o._id === order._id ? { ...o, leido: true } : o));
+        setSelectedOrder((prev) => (prev ? { ...prev, leido: true } : prev));
+        window.dispatchEvent(new Event('poroto:orders-updated'));
       }
     } catch { /* ignore */ }
   };

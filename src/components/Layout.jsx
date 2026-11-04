@@ -1,6 +1,7 @@
-import { useState, useContext, useMemo } from 'react';
+import { useState, useContext, useMemo, useEffect, useCallback } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
+import api from '../api/axios';
 import {
   LayoutDashboard, 
   ShoppingCart, 
@@ -260,6 +261,31 @@ const Layout = () => {
   const [menuSearch, setMenuSearch] = useState('');
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
   const [fontScale, setFontScale] = useState(getFontScale);
+  const [pendingOrdersCount, setPendingOrdersCount] = useState(0);
+
+  const cargarPedidosPendientes = useCallback(async () => {
+    try {
+      const { data } = await api.get('/orders/unread-count');
+      setPendingOrdersCount(data?.count || 0);
+    } catch {
+      // silencioso
+    }
+  }, []);
+
+  useEffect(() => {
+    cargarPedidosPendientes();
+    const t = setInterval(cargarPedidosPendientes, 15000);
+    const onOrdersUpdated = () => cargarPedidosPendientes();
+    window.addEventListener('poroto:orders-updated', onOrdersUpdated);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener('poroto:orders-updated', onOrdersUpdated);
+    };
+  }, [cargarPedidosPendientes]);
+
+  useEffect(() => {
+    cargarPedidosPendientes();
+  }, [location.pathname, cargarPedidosPendientes]);
 
   const changeFontScale = (direction) => {
     const next = stepFontScale(fontScale, direction);
@@ -341,6 +367,7 @@ const Layout = () => {
                 {group.items.map((item) => {
                   const Icon = item.icon;
                   const isActive = location.pathname.startsWith(item.path);
+                  const tieneNotificacion = item.path === '/orders' && pendingOrdersCount > 0;
                   return (
                     <Link
                       key={item.path}
@@ -352,7 +379,14 @@ const Layout = () => {
                           : 'text-textMuted hover:bg-stone-800 hover:text-textLight'
                       }`}
                     >
-                      <Icon size={18} className={`shrink-0 mr-2.5 ${sidebarExpanded ? 'md:mr-2.5' : 'md:mr-0'} ${isActive ? 'text-primary' : 'text-stone-500 group-hover:text-textLight'}`} />
+                      <span className={`relative inline-flex shrink-0 items-center justify-center mr-2.5 ${sidebarExpanded ? 'md:mr-2.5' : 'md:mr-0'}`}>
+                        <Icon size={18} className={isActive ? 'text-primary' : 'text-stone-500 group-hover:text-textLight'} />
+                        {tieneNotificacion && (
+                          <span className="absolute -top-1.5 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center leading-none ring-2 ring-surface">
+                            {pendingOrdersCount > 99 ? '99+' : pendingOrdersCount}
+                          </span>
+                        )}
+                      </span>
                       <span className={`font-medium text-sm truncate whitespace-nowrap ml-2.5 max-w-44 opacity-100 overflow-hidden transition-all duration-300 ${sidebarExpanded ? 'md:ml-2.5 md:max-w-44 md:opacity-100' : 'md:ml-0 md:max-w-0 md:opacity-0'}`}>
                         {item.name}
                       </span>

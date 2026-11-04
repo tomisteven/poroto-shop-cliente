@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../api/axios';
 import {
-  Settings, Save, Target, TrendingUp, Award, Coins, RefreshCw, DollarSign, Wallet
+  Settings, Save, Target, TrendingUp, Award, Coins, RefreshCw, DollarSign, Wallet, CloudUpload
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -63,6 +63,28 @@ const Configuracion = () => {
   const [form, setForm] = useState(inicial);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [syncLoading, setSyncLoading] = useState(false);
+  const [syncResult, setSyncResult] = useState(null);
+
+  const sincronizarTienda = async () => {
+    setSyncLoading(true);
+    setSyncResult(null);
+    try {
+      const { data } = await api.get('/products/sincronizar-catalogo');
+      setSyncResult(data);
+      if (data.success === false) {
+        toast.error(data.message || 'La sincronización terminó con errores');
+      } else {
+        toast.success(data.message || 'Sincronización completada');
+      }
+    } catch (err) {
+      const msg = err.response?.data?.message || 'Error al sincronizar con la tienda';
+      toast.error(msg);
+      setSyncResult({ success: false, message: msg });
+    } finally {
+      setSyncLoading(false);
+    }
+  };
 
   useEffect(() => {
     api.get('/system-config')
@@ -175,6 +197,62 @@ const Configuracion = () => {
         <p>
           Estos valores se aplican de inmediato en todo el sistema: las metas del Dashboard, la creación de productos alimenticios y el cálculo de puntos de los afiliados. No hace falta reiniciar nada.
         </p>
+      </div>
+
+      {/* Sincronización con tienda online */}
+      <div className="bg-surface rounded-2xl border border-stone-800/80 p-6">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-700 flex items-center justify-center">
+              <CloudUpload size={18} className="text-white" />
+            </div>
+            <div>
+              <p className="font-bold text-textLight text-sm">Sincronizar catálogo con tienda online</p>
+              <p className="text-[10px] text-textMuted">
+                Sube todos los productos activos del POS a la tienda. Se crean o actualizan según el SKU.
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={sincronizarTienda}
+            disabled={syncLoading}
+            className="flex items-center gap-2 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white px-5 py-2.5 rounded-xl font-bold text-sm shadow-lg shadow-emerald-500/20 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+          >
+            {syncLoading ? (
+              <RefreshCw size={16} className="animate-spin" />
+            ) : (
+              <CloudUpload size={16} />
+            )}
+            {syncLoading ? 'Sincronizando...' : 'Sincronizar catálogo'}
+          </button>
+        </div>
+
+        {syncResult && (
+          <div className={`mt-4 p-4 rounded-xl ${
+            syncResult.success ? 'bg-emerald-500/10 border border-emerald-500/20' : 'bg-red-500/10 border border-red-500/20'
+          }`}>
+            <div className="flex items-center gap-2 mb-2">
+              {syncResult.success ? (
+                <span className="text-emerald-400 font-bold text-xs uppercase">Éxito</span>
+              ) : (
+                <span className="text-red-400 font-bold text-xs uppercase">Error</span>
+              )}
+            </div>
+            <p className="text-sm text-textLight">{syncResult.message}</p>
+            {syncResult.importados !== undefined && (
+              <div className="mt-2 text-[11px] text-textMuted grid grid-cols-2 gap-4">
+                <div>
+                  <span className="text-emerald-400 font-bold">{syncResult.importados}</span>
+                  <span className="text-stone-500 ml-1">importados</span>
+                </div>
+                <div>
+                  <span className="text-red-400 font-bold">{syncResult.errores}</span>
+                  <span className="text-stone-500 ml-1">con error</span>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
