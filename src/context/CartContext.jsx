@@ -89,7 +89,7 @@ export const CartProvider = ({ children }) => {
         nombre: options.nombrePersonalizado || product.nombre,
         sku: product.sku,
         precioVenta: precioVenta,
-        precioCompra: product.precioCompra,
+        precioCompra: options.precioCompra !== undefined ? options.precioCompra : product.precioCompra,
         cantidad: 1, // Representa "1 línea/bulto"
         subtotal: subtotal,
         stockMaximo: product.stock,

@@ -143,6 +143,7 @@ const POS = () => {
    // Modals Interactivo Productos
    const [activeCustomProduct, setActiveCustomProduct] = useState(null); // { product, type: 'generic' | 'food' }
    const [customPriceInput, setCustomPriceInput] = useState('');
+   const [customCostInput, setCustomCostInput] = useState('');
 
    const [foodSaleType, setFoodSaleType] = useState('kilos'); // 'kilos', 'money'
    const [foodInputValue, setFoodInputValue] = useState('');
@@ -249,6 +250,7 @@ const POS = () => {
       if (type === 'generic') {
          setActiveCustomProduct({ product: p, type: 'generic' });
          setCustomPriceInput('');
+         setCustomCostInput(p.precioCompra > 0 ? String(p.precioCompra) : '');
          return;
       }
       setActiveCustomProduct({ product: p, type: 'food' });
@@ -281,6 +283,7 @@ const POS = () => {
                cantidad: i.cantidad,
                promocion: i.promocion,
                precioUnitario: i.precioUnitario,
+               precioCompra: i.precioCompra,
                esVentaSuelta: i.esVentaSuelta,
                kilosVendidos: i.kilosVendidos,
                subtotal: i.subtotal
@@ -849,26 +852,68 @@ const fmtMoneda = formatCurrency;
 
                   {activeCustomProduct.type === 'generic' && (
                      <div className="space-y-4">
-                        <label className="block text-sm font-medium text-textMuted">Ingrese el precio a cobrar por este artículo</label>
-                        <div className="relative">
-                           <span className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 font-bold">$</span>
-                           <input
-                              type="number"
-                              min="0"
-                              value={customPriceInput}
-                              onChange={(e) => setCustomPriceInput(e.target.value)}
-                              className="w-full bg-background border border-stone-700 rounded-xl pl-8 pr-4 py-3 text-textLight focus:ring-2 focus:ring-primary focus:outline-none font-bold text-lg"
-                              placeholder="0.00"
-                              autoFocus
-                           />
+                        <div>
+                           <label className="block text-sm font-medium text-textMuted mb-1">Costo del artículo</label>
+                           <div className="relative">
+                              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 font-bold">$</span>
+                              <input
+                                 type="number"
+                                 min="0"
+                                 step="0.01"
+                                 value={customCostInput}
+                                 onChange={(e) => setCustomCostInput(e.target.value)}
+                                 className="w-full bg-background border border-stone-700 rounded-xl pl-8 pr-4 py-3 text-textLight focus:ring-2 focus:ring-primary focus:outline-none font-bold text-lg"
+                                 placeholder="0.00"
+                              />
+                           </div>
                         </div>
+                        <div>
+                           <label className="block text-sm font-medium text-textMuted mb-1">Precio de venta</label>
+                           <div className="relative">
+                              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 font-bold">$</span>
+                              <input
+                                 type="number"
+                                 min="0"
+                                 step="0.01"
+                                 value={customPriceInput}
+                                 onChange={(e) => setCustomPriceInput(e.target.value)}
+                                 className="w-full bg-background border border-stone-700 rounded-xl pl-8 pr-4 py-3 text-textLight focus:ring-2 focus:ring-primary focus:outline-none font-bold text-lg"
+                                 placeholder="0.00"
+                                 autoFocus
+                              />
+                           </div>
+                        </div>
+
+                        {(() => {
+                           const venta = parseFloat(customPriceInput) || 0;
+                           const costo = parseFloat(customCostInput) || 0;
+                           if (venta <= 0) return null;
+                           const ganancia = venta - costo;
+                           const margen = venta > 0 ? (ganancia / venta) * 100 : 0;
+                           return (
+                              <div className="bg-stone-900 border border-stone-800 rounded-lg p-3 text-xs text-textMuted space-y-1">
+                                 <div className="flex justify-between"><span>Costo</span><span className="text-textLight">{formatCurrency(costo)}</span></div>
+                                 <div className="flex justify-between"><span>Precio de venta</span><span className="text-primary font-bold">{formatCurrency(venta)}</span></div>
+                                 <div className="flex justify-between border-t border-stone-800 pt-1">
+                                    <span>Ganancia</span>
+                                    <span className={ganancia >= 0 ? 'text-emerald-400 font-bold' : 'text-red-400 font-bold'}>
+                                       {formatCurrency(ganancia)} ({margen.toFixed(1)}%)
+                                    </span>
+                                 </div>
+                              </div>
+                           );
+                        })()}
+
                         <button
                            onClick={() => {
                               const val = parseFloat(customPriceInput);
-                              if (!val || val <= 0) return toast.error('Ingrese un valor válido');
+                              if (!val || val <= 0) return toast.error('Ingrese un precio de venta válido');
+                              const costo = customCostInput === '' ? 0 : parseFloat(customCostInput);
+                              if (!Number.isFinite(costo) || costo < 0) return toast.error('Ingrese un costo válido');
                               const added = addToCart(activeCustomProduct.product, {
                                  esGenerico: true,
-                                 precioVenta: val
+                                 precioVenta: val,
+                                 precioCompra: costo
                               });
                               if (added) setActiveCustomProduct(null);
                            }}
