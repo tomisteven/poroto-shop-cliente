@@ -207,11 +207,11 @@ const RVentas = () => {
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%" minHeight={200}>
               <BarChart data={chartData} layout="vertical" margin={{ left: 20 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#334155" horizontal={false} />
-                <XAxis type="number" stroke="#94a3b8" fontSize={12} tickFormatter={(val) => val.toFixed(0)} />
-                <YAxis type="category" dataKey="nombre" stroke="#94a3b8" fontSize={11} width={140} tickFormatter={(val) => val.length > 18 ? val.slice(0, 18) + '...' : val} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#2a2521" horizontal={false} />
+                <XAxis type="number" stroke="#a89e8d" fontSize={12} tickFormatter={(val) => val.toFixed(0)} />
+                <YAxis type="category" dataKey="nombre" stroke="#a89e8d" fontSize={11} width={140} tickFormatter={(val) => val.length > 18 ? val.slice(0, 18) + '...' : val} />
                 <RechartsTooltip
-                  contentStyle={{ backgroundColor: '#1e293b', borderColor: '#334155', borderRadius: '0.5rem', color: '#f8fafc' }}
+                  contentStyle={{ backgroundColor: '#1c1916', borderColor: '#2a2521', borderRadius: '0.5rem', color: '#f6f1e7' }}
                   formatter={(value, name) => [value.toFixed(0), name === 'cantidadVendida' ? 'Unidades' : '']}
                 />
                 <Bar dataKey="cantidadVendida" radius={[0, 4, 4, 0]}>

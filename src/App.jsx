@@ -49,9 +49,14 @@ function App() {
             position="top-right"
             toastOptions={{
               style: {
-                background: '#1e293b',
-                color: '#f8fafc',
-                border: '1px solid #334155'
+                background: '#171412',
+                color: '#f6f1e7',
+                border: '1px solid #2a2521',
+                borderRadius: '14px',
+                boxShadow: '0 18px 40px -20px rgba(0,0,0,0.9)',
+                fontFamily: 'Inter, system-ui, sans-serif',
+                fontSize: '13px',
+                fontWeight: 500
               }
             }}
           />

@@ -297,7 +297,7 @@ const Statistics = () => {
                   ))}
                 </Pie>
                 <RechartsTooltip
-                  contentStyle={{ backgroundColor: '#1e293b', borderColor: '#334155', borderRadius: '0.5rem', color: '#f8fafc' }}
+                  contentStyle={{ backgroundColor: '#1c1916', borderColor: '#2a2521', borderRadius: '0.5rem', color: '#f6f1e7' }}
                   formatter={(value) => formatCurrency(value)}
                 />
                 <Legend />

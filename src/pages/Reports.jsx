@@ -203,11 +203,11 @@ const Reports = () => {
                 {data.timeline.length > 0 ? (
                   <ResponsiveContainer width="100%" height="100%" minHeight={200}>
                     <LineChart data={data.timeline.map(t => ({...t, displayDate: period === 'daily' ? `${t._id}:00` : t._id}))}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#334155" vertical={false} />
-                      <XAxis dataKey="displayDate" stroke="#94a3b8" fontSize={12} />
-                      <YAxis stroke="#94a3b8" fontSize={12} tickFormatter={(val) => `$${val/1000}k`} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#2a2521" vertical={false} />
+                      <XAxis dataKey="displayDate" stroke="#a89e8d" fontSize={12} />
+                      <YAxis stroke="#a89e8d" fontSize={12} tickFormatter={(val) => `$${val/1000}k`} />
                       <RechartsTooltip 
-                        contentStyle={{ backgroundColor: '#1e293b', borderColor: '#334155', borderRadius: '0.5rem', color: '#f8fafc' }}
+                        contentStyle={{ backgroundColor: '#1c1916', borderColor: '#2a2521', borderRadius: '0.5rem', color: '#f6f1e7' }}
                         formatter={(value) => formatCurrency(value)} 
                       />
                       <Legend />
@@ -241,7 +241,7 @@ const Reports = () => {
                               ))}
                            </Pie>
                            <RechartsTooltip 
-                              contentStyle={{ backgroundColor: '#1e293b', borderColor: '#334155', borderRadius: '0.5rem', color: '#f8fafc' }}
+                              contentStyle={{ backgroundColor: '#1c1916', borderColor: '#2a2521', borderRadius: '0.5rem', color: '#f6f1e7' }}
                               formatter={(value) => formatCurrency(value)} 
                            />
                         </PieChart>
@@ -335,11 +335,11 @@ const Reports = () => {
               <div className="h-80 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={cashFlow.dias}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#334155" vertical={false} />
-                    <XAxis dataKey="fecha" stroke="#94a3b8" fontSize={11} tickFormatter={(v) => v.split('-')[2]} />
-                    <YAxis stroke="#94a3b8" fontSize={12} tickFormatter={(val) => `$${val / 1000}k`} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#2a2521" vertical={false} />
+                    <XAxis dataKey="fecha" stroke="#a89e8d" fontSize={11} tickFormatter={(v) => v.split('-')[2]} />
+                    <YAxis stroke="#a89e8d" fontSize={12} tickFormatter={(val) => `$${val / 1000}k`} />
                     <RechartsTooltip
-                      contentStyle={{ backgroundColor: '#1e293b', borderColor: '#334155', borderRadius: '0.5rem', color: '#f8fafc' }}
+                      contentStyle={{ backgroundColor: '#1c1916', borderColor: '#2a2521', borderRadius: '0.5rem', color: '#f6f1e7' }}
                       formatter={(value, name) => [formatCurrency(name === 'ventas' ? 0 : value), name]}
                       labelFormatter={(label) => {
                         const d = cashFlow.dias.find(x => x.fecha === label);

@@ -406,7 +406,7 @@ export default function AnalisisVentas() {
                     <YAxis yAxisId="der" orientation="right" tick={{ fill: '#a8a29e', fontSize: 11 }} width={40} />
                     <Tooltip
                       contentStyle={{ background: '#1c1917', border: '1px solid #44403c', borderRadius: 12 }}
-                      labelStyle={{ color: '#f8fafc' }}
+                      labelStyle={{ color: '#f6f1e7' }}
                       formatter={(value, name) => name === 'Facturación' ? formatCurrency(value) : formatNum(value)}
                     />
                     <Legend wrapperStyle={{ fontSize: 12, color: '#a8a29e' }} />
@@ -429,7 +429,7 @@ export default function AnalisisVentas() {
                     <YAxis tick={{ fill: '#a8a29e', fontSize: 11 }} width={60} />
                     <Tooltip
                       contentStyle={{ background: '#1c1917', border: '1px solid #44403c', borderRadius: 12 }}
-                      labelStyle={{ color: '#f8fafc' }}
+                      labelStyle={{ color: '#f6f1e7' }}
                       formatter={(value) => formatCurrency(value)}
                     />
                     <Bar dataKey="Facturación" fill="#10b981" radius={[6, 6, 0, 0]} />

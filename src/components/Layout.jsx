@@ -39,7 +39,8 @@ import {
   Banknote,
   Percent,
   Minus,
-  Plus
+  Plus,
+  ChevronRight
 } from 'lucide-react';
 import { FONT_SCALES, getFontScale, saveFontScale, stepFontScale } from '../utils/fontScale';
 
@@ -296,6 +297,22 @@ const Layout = () => {
 
   const menuGroups = useMemo(() => buildMenuGroups(user?.rol === 'admin'), [user?.rol]);
 
+  const currentSection = useMemo(() => {
+    const all = menuGroups.flatMap((g) => g.items);
+    const match = all
+      .filter((item) => location.pathname === item.path || location.pathname.startsWith(item.path + '/'))
+      .sort((a, b) => b.path.length - a.path.length)[0];
+    if (match) return match.name;
+    if (location.pathname.startsWith('/clientes/')) return 'Historial del Cliente';
+    if (location.pathname.startsWith('/statistics/day/')) return 'Ventas del Día';
+    return 'Dashboard';
+  }, [menuGroups, location.pathname]);
+
+  const fechaHoy = useMemo(
+    () => new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }),
+    []
+  );
+
   const filteredGroups = useMemo(() => {
     const q = menuSearch.trim().toLowerCase();
     if (!q) return menuGroups;
@@ -315,11 +332,19 @@ const Layout = () => {
     <div className="flex h-screen bg-background overflow-hidden relative">
       {/* Mobile sidebar toggle */}
       <button 
-        className="md:hidden fixed z-50 top-4 right-4 bg-surface p-2 rounded-md border border-stone-700"
+        className="md:hidden fixed z-50 top-4 right-4 bg-surface/80 backdrop-blur-xl p-2.5 rounded-xl border border-line shadow-card"
         onClick={() => setSidebarOpen(!sidebarOpen)}
       >
         {sidebarOpen ? <X size={24} /> : <Menu size={24} />}
       </button>
+
+      {/* Overlay móvil */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/60 backdrop-blur-sm md:hidden animate-fade-in"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
 
       {/* Sidebar */}
       <aside 
@@ -327,27 +352,27 @@ const Layout = () => {
         onMouseLeave={() => setSidebarExpanded(false)}
         className={`${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-        } md:translate-x-0 fixed md:relative z-40 ${sidebarExpanded ? 'md:w-64' : 'md:w-[76px]'} w-64 h-full bg-surface border-r border-stone-800 transition-[width,transform] duration-300 flex flex-col overflow-hidden`}
+        } md:translate-x-0 fixed md:relative z-40 ${sidebarExpanded ? 'md:w-64' : 'md:w-[76px]'} w-64 h-full bg-gradient-to-b from-[#15120f] via-surface to-[#0c0a09] border-r border-line/80 shadow-[1px_0_0_rgba(255,255,255,0.02)_inset,12px_0_40px_-24px_rgba(0,0,0,0.9)] transition-[width,transform] duration-300 flex flex-col overflow-hidden`}
       >
-        <div className="h-[72px] flex items-center justify-center border-b border-stone-800 shrink-0">
+        <div className="h-[72px] flex items-center justify-center border-b border-line/70 shrink-0">
           {sidebarExpanded ? (
-            <h1 className="text-xl md:text-2xl font-bold bg-gradient-to-r from-primary to-beige bg-clip-text text-transparent whitespace-nowrap">POROTO PETSHOP</h1>
+            <h1 className="text-xl md:text-2xl font-extrabold font-display text-gradient whitespace-nowrap tracking-tight">POROTO PETSHOP</h1>
           ) : (
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-primaryDark flex items-center justify-center">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-primary to-primaryDark flex items-center justify-center shadow-glow">
               <PawPrint size={20} className="text-white" />
             </div>
           )}
         </div>
         
-        <nav className="flex-1 overflow-y-auto py-3 px-3">
+        <nav className="flex-1 overflow-y-auto custom-scrollbar py-3 px-3">
           <div className={`relative mb-1 ${sidebarExpanded ? 'md:block' : 'md:hidden'} block`}>
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-500 pointer-events-none" />
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-500 pointer-events-none" />
             <input
               type="text"
               value={menuSearch}
               onChange={(e) => setMenuSearch(e.target.value)}
               placeholder="Buscar sección..."
-              className="w-full bg-background border border-stone-700 rounded-lg pl-9 pr-8 py-2 text-sm text-textLight placeholder:text-stone-500 focus:outline-none focus:border-primary transition-colors"
+              className="w-full bg-background/70 border border-line rounded-xl pl-9 pr-8 py-2 text-sm text-textLight placeholder:text-stone-500 focus:outline-none focus:border-primary/60 focus:ring-2 focus:ring-primary/15 transition-all"
             />
             {menuSearch && (
               <button onClick={() => setMenuSearch('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-500 hover:text-textLight" title="Limpiar búsqueda">
@@ -361,7 +386,7 @@ const Layout = () => {
           ) : (
             filteredGroups.map((group) => (
               <div key={group.title} className="mb-1">
-                <p className={`px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-stone-500 whitespace-nowrap overflow-hidden ${sidebarExpanded ? 'md:block' : 'md:hidden'} block`}>
+                <p className={`px-3 pt-4 pb-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-stone-500 whitespace-nowrap overflow-hidden ${sidebarExpanded ? 'md:block' : 'md:hidden'} block`}>
                   {group.title}
                 </p>
                 {group.items.map((item) => {
@@ -373,14 +398,17 @@ const Layout = () => {
                       key={item.path}
                       to={item.path}
                       onClick={() => setSidebarOpen(false)}
-                      className={`flex items-center justify-start ${sidebarExpanded ? 'md:justify-start' : 'md:justify-center'} px-3 py-2 rounded-lg transition-colors group ${
+                      className={`relative flex items-center justify-start ${sidebarExpanded ? 'md:justify-start' : 'md:justify-center'} px-3 py-2 mb-0.5 rounded-xl transition-all duration-200 group ${
                         isActive
-                          ? 'bg-primary/10 text-primary'
-                          : 'text-textMuted hover:bg-stone-800 hover:text-textLight'
+                          ? 'bg-primary/10 text-primary shadow-inset'
+                          : 'text-textMuted hover:bg-white/[0.045] hover:text-textLight'
                       }`}
                     >
+                      {isActive && (
+                        <span className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-primary" />
+                      )}
                       <span className={`relative inline-flex shrink-0 items-center justify-center mr-2.5 ${sidebarExpanded ? 'md:mr-2.5' : 'md:mr-0'}`}>
-                        <Icon size={18} className={isActive ? 'text-primary' : 'text-stone-500 group-hover:text-textLight'} />
+                        <Icon size={18} className={`transition-transform duration-200 group-hover:scale-110 ${isActive ? 'text-primary' : 'text-stone-500 group-hover:text-primarySoft'}`} />
                         {tieneNotificacion && (
                           <span className="absolute -top-1.5 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center leading-none ring-2 ring-surface">
                             {pendingOrdersCount > 99 ? '99+' : pendingOrdersCount}
@@ -398,15 +426,15 @@ const Layout = () => {
           )}
         </nav>
 
-        <div className="border-t border-stone-800">
-          <div className={`px-2 py-2 flex items-center gap-1 justify-between ${sidebarExpanded ? 'md:justify-between' : 'md:justify-center'} border-b border-stone-800/50`}>
+        <div className="border-t border-line/70">
+          <div className={`px-2 py-2 flex items-center gap-1 justify-between ${sidebarExpanded ? 'md:justify-between' : 'md:justify-center'} border-b border-line/50`}>
             <span className={`text-[10px] text-stone-500 font-bold uppercase tracking-wider whitespace-nowrap ${sidebarExpanded ? 'md:inline' : 'md:hidden'} inline`}>Texto</span>
             <div className="flex items-center gap-1 shrink-0">
               <button
                 onClick={() => changeFontScale(-1)}
                 disabled={fontScale <= FONT_SCALES[0]}
                 title="Achicar letra"
-                className="p-1 rounded-md bg-stone-800 hover:bg-stone-700 text-textMuted hover:text-textLight disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                className="p-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-textMuted hover:text-textLight disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
                 <Minus size={12} />
               </button>
@@ -415,14 +443,14 @@ const Layout = () => {
                 onClick={() => changeFontScale(1)}
                 disabled={fontScale >= FONT_SCALES[FONT_SCALES.length - 1]}
                 title="Agrandar letra"
-                className="p-1 rounded-md bg-stone-800 hover:bg-stone-700 text-textMuted hover:text-textLight disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                className="p-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-textMuted hover:text-textLight disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
                 <Plus size={12} />
               </button>
             </div>
           </div>
-          <div className={`px-3 py-2 flex items-center gap-2.5 justify-start ${sidebarExpanded ? 'md:justify-start' : 'md:justify-center'} border-b border-stone-800/50 shrink-0`}>
-            <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-primary to-primaryDark flex items-center justify-center text-[11px] font-bold text-white shrink-0">
+          <div className={`px-3 py-2.5 flex items-center gap-2.5 justify-start ${sidebarExpanded ? 'md:justify-start' : 'md:justify-center'} border-b border-line/50 shrink-0`}>
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-primary to-primaryDark flex items-center justify-center text-[11px] font-bold text-white shrink-0 shadow-soft ring-1 ring-white/10">
               {user?.nombre?.charAt(0).toUpperCase()}
             </div>
             <div className={`flex-1 min-w-0 transition-all duration-300 overflow-hidden ${sidebarExpanded ? 'md:max-w-full md:opacity-100' : 'md:max-w-0 md:opacity-0'} max-w-full opacity-100`}>
@@ -432,7 +460,7 @@ const Layout = () => {
                 {user?.rol === 'admin' ? 'Admin' : 'Empleado'}
               </p>
             </div>
-            <button onClick={() => setShowChangelog(true)} className={`p-1.5 rounded-lg hover:bg-stone-800 transition-colors relative ${sidebarExpanded ? 'md:inline-flex' : 'md:hidden'} inline-flex`} title="Novedades">
+            <button onClick={() => setShowChangelog(true)} className={`p-1.5 rounded-lg hover:bg-white/[0.06] transition-colors relative ${sidebarExpanded ? 'md:inline-flex' : 'md:hidden'} inline-flex`} title="Novedades">
               <Info size={14} className="text-stone-400 hover:text-primary transition-colors" />
               <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-primary animate-pulse" />
             </button>
@@ -444,21 +472,46 @@ const Layout = () => {
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 overflow-y-auto w-full h-full p-4 md:p-8">
-         <Outlet />
-      </main>
+      <div className="flex-1 flex flex-col min-w-0 h-full">
+        <header className="h-14 shrink-0 glass border-b border-line/70 px-4 md:px-8 flex items-center justify-between gap-3 z-20">
+          <div className="flex items-center gap-2 text-xs min-w-0">
+            <span className="text-stone-500 hidden sm:inline">Poroto Petshop</span>
+            <ChevronRight size={13} className="text-stone-600 hidden sm:inline shrink-0" />
+            <span className="font-semibold text-textLight truncate">{currentSection}</span>
+          </div>
+          <div className="flex items-center gap-3 shrink-0">
+            <span className="hidden lg:flex items-center gap-2 text-[11px] text-textMuted capitalize">
+              <Calendar size={13} className="text-stone-500" />
+              {fechaHoy}
+            </span>
+            <span className="hidden sm:flex items-center gap-1.5 text-[11px] text-emerald-400/90 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              En línea
+            </span>
+            <Link
+              to="/pos"
+              className="hidden sm:inline-flex items-center gap-1.5 bg-gradient-to-r from-primary to-primaryDark hover:brightness-110 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-[0_8px_20px_-10px_rgba(249,115,22,0.7)]"
+            >
+              <Plus size={13} /> Nueva venta
+            </Link>
+          </div>
+        </header>
+        <main className="relative flex-1 overflow-y-auto custom-scrollbar w-full p-4 md:p-8">
+           <Outlet />
+        </main>
+      </div>
 
       {/* Changelog Modal */}
       {showChangelog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => handleCloseChangelog()}>
-          <div className="bg-surface w-full max-w-lg max-h-[85vh] rounded-2xl border border-stone-700 shadow-2xl flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
-            <div className="p-6 border-b border-stone-800 flex items-center justify-between shrink-0">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md animate-fade-in" onClick={() => handleCloseChangelog()}>
+          <div className="bg-surface w-full max-w-lg max-h-[85vh] rounded-3xl border border-line shadow-card flex flex-col overflow-hidden animate-pop-in" onClick={e => e.stopPropagation()}>
+            <div className="p-6 border-b border-line/70 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-xl bg-primary/15 ring-1 ring-primary/25 flex items-center justify-center">
                   <Sparkles className="text-primary" size={22} />
                 </div>
                 <div>
-                  <h2 className="text-xl font-bold text-textLight">Novedades</h2>
+                  <h2 className="text-xl font-bold font-display text-textLight">Novedades</h2>
                   <p className="text-xs text-textMuted">Últimas actualizaciones del sistema</p>
                 </div>
               </div>
@@ -467,15 +520,15 @@ const Layout = () => {
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-6 space-y-6">
+            <div className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-6">
               {UPDATES.map((update, idx) => {
                 const Icon = update.icon;
                 const isFirst = idx === 0;
                 return (
-                  <div key={idx} className={`${!isFirst ? 'pt-6 border-t border-stone-800' : ''}`}>
+                  <div key={idx} className={`${!isFirst ? 'pt-6 border-t border-line/60' : ''}`}>
                     <div className="flex items-center gap-3 mb-3">
                       <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${
-                        isFirst ? 'bg-primary/20 text-primary' : 'bg-stone-800 text-textMuted'
+                        isFirst ? 'bg-primary/15 text-primary ring-1 ring-primary/20' : 'bg-white/[0.05] text-textMuted'
                       }`}>
                         <Icon size={18} />
                       </div>

@@ -2,14 +2,20 @@ import React, { useState, useEffect, useContext, useMemo, useCallback } from 're
 import api from '../api/axios';
 import { useDebounce } from '../hooks/useDebounce';
 import { CartContext } from '../context/CartContext';
+import { AuthContext } from '../context/AuthContext';
 import {
-   Search, Plus, Minus, Trash2, Tag, ShoppingCart, XCircle, FileText, Sparkles, User, UserPlus, Award, X, Pencil, PackagePlus
+   Search, Plus, Minus, Trash2, Tag, ShoppingCart, XCircle, FileText, Sparkles, User, UserPlus, Award, X, Pencil, PackagePlus, Package, Scale, Banknote, Check
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { calcularDeduccionesPago, getPaymentMethodLabel } from '../utils/paymentFees';
 
 const arsFormat = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' });
 const formatCurrency = (val) => arsFormat.format(val);
+
+const formatStockNumber = (val) => {
+   const n = Number(val) || 0;
+   return Number.isInteger(n) ? String(n) : n.toFixed(2);
+};
 
 const pad2 = (n) => String(n).padStart(2, '0');
 const toLocalDateTimeInput = (d) => {
@@ -33,51 +39,65 @@ const ProductCard = React.memo(function ProductCard({ p, qty, onOpenCustom, onAd
       gananciaKilo = precioKilo - costoKilo;
    }
 
+   const stockLabel = sinStock
+      ? 'Sin stock'
+      : `${formatStockNumber(p.stock)} ${p.unidadMedida === 'unidad' ? 'u.' : (p.unidadMedida || 'u.')}`;
+
+   const abrir = () => {
+      if (p.esGenerico) return onOpenCustom(p, 'generic');
+      if (p.esBolsaAlimento) return onOpenCustom(p, 'food');
+      onAdd(p);
+   };
+
    return (
       <div
-         onClick={() => {
-            if (p.esGenerico) {
-               onOpenCustom(p, 'generic');
-               return;
-            }
-            if (p.esBolsaAlimento) {
-               onOpenCustom(p, 'food');
-               return;
-            }
-            onAdd(p);
-         }}
-         className={`relative bg-surface p-3 rounded-xl border flex flex-col cursor-pointer transition-transform hover:-translate-y-0.5 hover:shadow-lg ${sinStock ? 'border-red-500/40 hover:border-red-400' : 'border-stone-800 hover:border-primary/50'}`}
+         onClick={abrir}
+         className="group relative bg-surface rounded-2xl border border-line/80 flex flex-col cursor-pointer overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:border-primary/40 hover:shadow-[0_20px_40px_-24px_rgba(0,0,0,0.95)]"
       >
-         {sinStock && (
-            <button
-               onClick={(e) => { e.stopPropagation(); onQuickAdd(p); }}
-               className="absolute top-2 right-2 w-6 h-6 z-10 flex items-center justify-center rounded-md bg-amber-500/20 border border-amber-500/40 text-amber-400 hover:bg-amber-500 hover:text-white transition-colors"
-               title="Sumar stock +1"
-            >
-               <PackagePlus size={13} />
-            </button>
-         )}
-         <h4 className={`font-semibold text-textLight text-sm leading-tight line-clamp-2 ${sinStock ? 'pr-6' : ''}`}>{p.nombre}</h4>
-         <p className={`text-[10px] font-medium mt-1 truncate ${sinStock ? 'text-red-400' : 'text-primary'}`}>
-            {categoria}{sinStock ? ' · Sin stock' : ''}
-         </p>
-         {esFraccionable && (
-            <div className="flex items-center justify-between gap-1 mt-0.5 text-[10px] leading-tight">
-               <span className="text-textMuted truncate">Bolsa {p.kilosPorBolsa} kg</span>
-               <span
-                  className={`font-bold shrink-0 ${gananciaKilo >= 0 ? 'text-emerald-400' : 'text-red-400'}`}
-                  title="Ganancia por kilo de alimento fraccionado"
-               >
-                  Gan. {formatCurrency(gananciaKilo)}/kg
+         <div className="p-3.5 flex flex-col flex-1">
+            <div className="flex items-center justify-between gap-2">
+               <span className="text-[9px] font-bold uppercase tracking-[0.14em] text-stone-500 truncate">{categoria}</span>
+               <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-md shrink-0 ${sinStock ? 'bg-red-500/15 text-red-400' : 'bg-emerald-500/10 text-emerald-400'}`}>
+                  {stockLabel}
                </span>
             </div>
-         )}
-         <div className="flex justify-between items-end mt-auto pt-2">
-            <p className="font-bold text-base text-primary">{formatCurrency(p.precioVenta)}</p>
-            {qty > 0 && (
-               <span className="text-[10px] font-bold text-primary bg-primary/15 px-1.5 py-0.5 rounded">{qty} en carrito</span>
-            )}
+
+            <h4 className="font-semibold text-textLight text-sm leading-snug line-clamp-2 mt-2">{p.nombre}</h4>
+
+            <div className="flex flex-wrap items-center gap-1.5 mt-1.5 min-h-[16px]">
+               {p.esGenerico && (
+                  <span className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-300">Precio manual</span>
+               )}
+               {esFraccionable && (
+                  <span className="text-[10px] text-textMuted">Bolsa {p.kilosPorBolsa} kg</span>
+               )}
+               {esFraccionable && (
+                  <span className={`text-[10px] font-semibold ${gananciaKilo >= 0 ? 'text-emerald-400' : 'text-red-400'}`} title="Ganancia por kilo de alimento fraccionado">
+                     {formatCurrency(gananciaKilo)}/kg
+                  </span>
+               )}
+            </div>
+
+            <div className="mt-auto pt-3 flex items-end justify-between gap-2">
+               <div className="min-w-0">
+                  <p className="text-[9px] uppercase tracking-[0.14em] text-stone-500 font-semibold">Precio</p>
+                  <p className="text-[17px] leading-6 font-extrabold text-textLight tabular-nums truncate">{formatCurrency(p.precioVenta)}</p>
+               </div>
+               <button
+                  onClick={(e) => { e.stopPropagation(); if (sinStock) onQuickAdd(p); else abrir(); }}
+                  className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-all ${sinStock ? 'bg-amber-500/15 text-amber-400 hover:bg-amber-500 hover:text-white' : 'bg-white/[0.05] text-stone-400 group-hover:bg-primary group-hover:text-white group-hover:shadow-glow'}`}
+                  title={sinStock ? 'Sumar stock +1' : 'Agregar al carrito'}
+               >
+                  {sinStock ? <PackagePlus size={15} /> : <Plus size={16} />}
+               </button>
+            </div>
          </div>
+
+         {qty > 0 && (
+            <span className="absolute top-0 left-0 bg-primary text-white text-[9px] font-extrabold px-2 py-0.5 rounded-br-lg">
+               {qty} en carrito
+            </span>
+         )}
       </div>
    );
 });
@@ -86,22 +106,29 @@ const PromoCard = React.memo(function PromoCard({ promo, qty, onAdd }) {
    return (
       <div
          onClick={() => onAdd(promo)}
-         className="bg-surface p-3 rounded-xl border border-primary/40 cursor-pointer transition-transform hover:-translate-y-0.5 hover:shadow-lg hover:border-primary"
+         className="group relative bg-surface rounded-2xl border border-primary/30 cursor-pointer overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:border-primary hover:shadow-glow"
       >
-         <div className="flex items-center justify-between mb-1">
-            <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-primary/20 text-primary">Promo</span>
-            <span className="text-[10px] text-textMuted font-mono">{promo.numero}</span>
-         </div>
-         <h4 className="font-semibold text-textLight text-sm leading-tight mb-1 line-clamp-2">{promo.nombre}</h4>
-         <p className="text-[10px] text-textMuted mb-1">{promo.items?.length} productos · {promo.descuento}% OFF</p>
-         <div className="flex justify-between items-end mt-1">
-            <p className="font-bold text-base text-primary">{formatCurrency(promo.precioFinal)}</p>
-            <span className="text-[10px] font-bold text-emerald-400">
-               {formatCurrency(promo.ganancia)} gan.
-            </span>
+         <div className="p-3.5 flex flex-col h-full">
+            <div className="flex items-center justify-between gap-2">
+               <span className="text-[9px] uppercase font-bold tracking-[0.14em] px-1.5 py-0.5 rounded-md bg-primary/15 text-primary">Promo</span>
+               <span className="text-[9px] text-stone-500 font-mono">{promo.numero}</span>
+            </div>
+            <h4 className="font-semibold text-textLight text-sm leading-snug mt-2 line-clamp-2">{promo.nombre}</h4>
+            <p className="text-[10px] text-textMuted mt-1">{promo.items?.length} productos · {promo.descuento}% OFF</p>
+            <div className="mt-auto pt-3 flex items-end justify-between gap-2">
+               <div className="min-w-0">
+                  <p className="text-[9px] uppercase tracking-[0.14em] text-stone-500 font-semibold">Precio final</p>
+                  <p className="text-[17px] leading-6 font-extrabold text-textLight tabular-nums truncate">{formatCurrency(promo.precioFinal)}</p>
+               </div>
+               <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-1 rounded-lg shrink-0">
+                  +{formatCurrency(promo.ganancia)}
+               </span>
+            </div>
          </div>
          {qty > 0 && (
-            <p className="text-[10px] text-primary mt-1 font-bold">{qty} en carrito</p>
+            <span className="absolute top-0 left-0 bg-primary text-white text-[9px] font-extrabold px-2 py-0.5 rounded-br-lg">
+               {qty} en carrito
+            </span>
          )}
       </div>
    );
@@ -112,6 +139,8 @@ const POS = () => {
       cartItems, addToCart, updateQuantity, clearCart, updateItemPrice,
       discount, setDiscount, cartSubtotal, cartTotal
    } = useContext(CartContext);
+   const { user } = useContext(AuthContext);
+   const esAdmin = user?.rol === 'admin';
 
    const [products, setProducts] = useState([]);
    const [categories, setCategories] = useState([]);
@@ -144,6 +173,14 @@ const POS = () => {
    const [activeCustomProduct, setActiveCustomProduct] = useState(null); // { product, type: 'generic' | 'food' }
    const [customPriceInput, setCustomPriceInput] = useState('');
    const [customCostInput, setCustomCostInput] = useState('');
+
+   // Edición rápida de costos y precios del producto desde el modal de venta suelta
+   const [editingCosts, setEditingCosts] = useState(false);
+   const [costBagInput, setCostBagInput] = useState('');
+   const [costKgInput, setCostKgInput] = useState('');
+   const [saleBagInput, setSaleBagInput] = useState('');
+   const [saleKgInput, setSaleKgInput] = useState('');
+   const [savingCosts, setSavingCosts] = useState(false);
 
    const [foodSaleType, setFoodSaleType] = useState('kilos'); // 'kilos', 'money'
    const [foodInputValue, setFoodInputValue] = useState('');
@@ -247,6 +284,7 @@ const POS = () => {
    }, [cartItems]);
 
    const openCustomProduct = useCallback((p, type) => {
+      setEditingCosts(false);
       if (type === 'generic') {
          setActiveCustomProduct({ product: p, type: 'generic' });
          setCustomPriceInput('');
@@ -258,6 +296,78 @@ const POS = () => {
       setFoodInputValue('');
       setModalMargin((p.precioKilo && p.precioKilo > 0) ? 0 : (p.margenSuelto || 42));
    }, []);
+
+   const openCostEditor = useCallback((p) => {
+      const kilos = Number(p.kilosPorBolsa) || 0;
+      const costoBolsa = Number(p.precioCompra) || 0;
+      const ventaBolsa = Number(p.precioVenta) || 0;
+      const baseKilo = Number(p.precioKilo) > 0
+         ? Number(p.precioKilo)
+         : (kilos > 0 ? ventaBolsa / kilos : 0);
+      const margenActual = Number(modalMargin) || 0;
+      const ventaKilo = baseKilo * (1 + (margenActual / 100));
+      setCostBagInput(String(costoBolsa));
+      setCostKgInput(kilos > 0 ? (costoBolsa / kilos).toFixed(2) : '0');
+      setSaleBagInput(String(ventaBolsa));
+      setSaleKgInput(ventaKilo > 0 ? ventaKilo.toFixed(2) : '0');
+      setEditingCosts(true);
+   }, [modalMargin]);
+
+   const handleCostBagChange = (value) => {
+      setCostBagInput(value);
+      const kilos = Number(activeCustomProduct?.product?.kilosPorBolsa) || 0;
+      const num = parseFloat(value);
+      if (kilos > 0 && Number.isFinite(num) && num >= 0) {
+         setCostKgInput((num / kilos).toFixed(2));
+      }
+   };
+
+   const handleCostKgChange = (value) => {
+      setCostKgInput(value);
+      const kilos = Number(activeCustomProduct?.product?.kilosPorBolsa) || 0;
+      const num = parseFloat(value);
+      if (kilos > 0 && Number.isFinite(num) && num >= 0) {
+         setCostBagInput((num * kilos).toFixed(2));
+      }
+   };
+
+   const saveProductChanges = async () => {
+      if (!activeCustomProduct?.product?._id) return;
+      const costoBolsa = parseFloat(costBagInput);
+      const ventaBolsa = parseFloat(saleBagInput);
+      const ventaKilo = parseFloat(saleKgInput);
+      if (!Number.isFinite(costoBolsa) || costoBolsa < 0) {
+         return toast.error('Ingresá un costo de bolsa válido');
+      }
+      if (!Number.isFinite(ventaBolsa) || ventaBolsa < 0) {
+         return toast.error('Ingresá un precio de venta de bolsa válido');
+      }
+      if (!Number.isFinite(ventaKilo) || ventaKilo < 0) {
+         return toast.error('Ingresá un precio de venta por kilo válido');
+      }
+      setSavingCosts(true);
+      try {
+         await api.put(`/products/${activeCustomProduct.product._id}`, {
+            precioCompra: costoBolsa,
+            precioVenta: ventaBolsa,
+            precioKilo: ventaKilo
+         });
+         const cambios = { precioCompra: costoBolsa, precioVenta: ventaBolsa, precioKilo: ventaKilo };
+         setProducts((prev) => prev.map((p) => (
+            p._id === activeCustomProduct.product._id ? { ...p, ...cambios } : p
+         )));
+         setActiveCustomProduct((prev) => (
+            prev ? { ...prev, product: { ...prev.product, ...cambios } } : prev
+         ));
+         if (ventaKilo > 0) setModalMargin(0);
+         setEditingCosts(false);
+         toast.success('Costos y precios actualizados');
+      } catch (error) {
+         toast.error(error.response?.data?.message || 'No se pudieron actualizar los datos');
+      } finally {
+         setSavingCosts(false);
+      }
+   };
 
    const addPromo = useCallback((promo) => {
       const added = addToCart(promo, {
@@ -386,15 +496,18 @@ const fmtMoneda = formatCurrency;
 
    const cartPanel = (onMobileClose) => (
       <>
-         <div className="p-3 md:p-4 border-b border-stone-800 flex justify-between items-center bg-stone-900/50 rounded-t-xl shrink-0">
-            <h3 className="font-bold text-sm md:text-lg text-textLight flex items-center">
-               <ShoppingCart className="mr-2 text-primary" size={18} />
-               Venta
-            </h3>
+         <div className="px-4 py-3.5 border-b border-line/70 flex justify-between items-center shrink-0">
+            <div className="flex items-center gap-2">
+               <ShoppingCart className="text-primary" size={16} />
+               <h3 className="font-bold text-sm text-textLight">Venta actual</h3>
+               <span className="text-[10px] font-bold bg-primary/15 text-primary px-1.5 py-0.5 rounded-full">
+                  {cartItems.reduce((a, i) => a + i.cantidad, 0)}
+               </span>
+            </div>
             <div className="flex items-center gap-2">
                {cartItems.length > 0 && (
-                  <button onClick={clearCart} className="text-[10px] md:text-xs text-danger hover:text-red-400 transition-colors flex items-center">
-                     <Trash2 size={10} className="mr-1" /> Vaciar
+                  <button onClick={clearCart} className="text-[10px] text-stone-500 hover:text-danger transition-colors flex items-center gap-1" title="Vaciar carrito">
+                     <Trash2 size={11} /> Vaciar
                   </button>
                )}
                {onMobileClose && (
@@ -404,78 +517,90 @@ const fmtMoneda = formatCurrency;
          </div>
 
          {/* Items del Carrito */}
-         <div className="flex-1 overflow-y-auto p-3 md:p-4 space-y-1.5 custom-scrollbar min-h-0">
+         <div className="flex-1 overflow-y-auto p-3 space-y-2 custom-scrollbar min-h-0">
             {cartItems.length === 0 ? (
-               <div className="h-full flex flex-col items-center justify-center text-textMuted opacity-50">
-                  <ShoppingCart size={36} className="mb-3" />
-                  <p className="text-sm">Carrito vacío</p>
+               <div className="h-full flex flex-col items-center justify-center text-textMuted">
+                  <div className="w-12 h-12 rounded-2xl bg-white/[0.04] border border-line/60 flex items-center justify-center mb-3">
+                     <ShoppingCart size={22} className="text-stone-500" />
+                  </div>
+                  <p className="text-xs">Carrito vacío</p>
+                  <p className="text-[10px] text-stone-500 mt-0.5">Tocá un producto para agregarlo</p>
                </div>
             ) : (
                cartItems.map((item) => (
-                  <div key={item.cartItemId} className="flex justify-between items-center bg-background p-2 rounded-lg border border-stone-800">
-                     <div className="flex-1 min-w-0 pr-2">
-                        <p className="font-medium text-textLight text-xs md:text-sm truncate">{item.nombre}</p>
-                        {item.esPromocion && (
-                           <span className="text-[9px] uppercase font-bold px-1 py-0.5 rounded bg-primary/20 text-primary">Promo</span>
-                        )}
-                        <div className="flex items-center gap-1">
-                           <p className="text-primary font-semibold text-xs md:text-sm">{fmtMoneda(item.subtotal)} <span className="text-[10px] text-textMuted font-normal ml-1">({fmtMoneda(item.precioVenta)} c/u)</span></p>
-                           {canEditItemPrice(item) && (
-                              <button onClick={() => openPriceEditor(item)} className="text-textMuted hover:text-primary p-0.5 shrink-0" title="Cambiar precio de esta venta">
-                                 <Pencil size={12} />
-                              </button>
-                           )}
+                  <div key={item.cartItemId} className="rounded-xl border border-line/70 bg-background/50 p-2.5">
+                     <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                           <p className="font-medium text-textLight text-xs leading-snug truncate">{item.nombre}</p>
+                           <div className="flex items-center gap-1.5 mt-0.5">
+                              <span className="text-[10px] text-stone-500 tabular-nums">{fmtMoneda(item.precioVenta)} c/u</span>
+                              {item.esPromocion && (
+                                 <span className="text-[9px] uppercase font-bold px-1 py-0.5 rounded bg-primary/15 text-primary">Promo</span>
+                              )}
+                              {canEditItemPrice(item) && (
+                                 <button onClick={() => openPriceEditor(item)} className="text-stone-500 hover:text-primary p-0.5 shrink-0" title="Cambiar precio de esta venta">
+                                    <Pencil size={11} />
+                                 </button>
+                              )}
+                           </div>
                         </div>
+                        <p className="text-xs font-bold text-textLight tabular-nums shrink-0">{fmtMoneda(item.subtotal)}</p>
                      </div>
-                     <div className="flex items-center gap-1.5 shrink-0 bg-stone-800 rounded-lg p-0.5">
-                        <button onClick={() => updateQuantity(item.cartItemId, item.cantidad - 1)} className="w-6 h-6 md:w-7 md:h-7 flex items-center justify-center rounded bg-stone-700 text-white hover:bg-stone-600">
-                           <Minus size={12} />
-                        </button>
-                        <span className="w-5 md:w-6 text-center text-xs md:text-sm font-bold text-textLight">{item.cantidad}</span>
-                        <button onClick={() => updateQuantity(item.cartItemId, item.cantidad + 1)} disabled={item.stockMaximo > 0 && item.cantidad >= item.stockMaximo} className="w-6 h-6 md:w-7 md:h-7 flex items-center justify-center rounded bg-stone-700 text-white hover:bg-stone-600 disabled:opacity-50">
-                           <Plus size={12} />
-                        </button>
+                     <div className="mt-2 flex items-center justify-between">
+                        <span className="text-[9px] uppercase tracking-[0.12em] text-stone-500 font-semibold">Cantidad</span>
+                        <div className="flex items-center gap-0.5 bg-white/[0.04] rounded-lg p-0.5 border border-line/60">
+                           <button onClick={() => updateQuantity(item.cartItemId, item.cantidad - 1)} className="w-6 h-6 flex items-center justify-center rounded-md text-textMuted hover:bg-white/[0.08] hover:text-textLight transition-colors">
+                              <Minus size={12} />
+                           </button>
+                           <span className="w-6 text-center text-xs font-bold text-textLight tabular-nums">{item.cantidad}</span>
+                           <button onClick={() => updateQuantity(item.cartItemId, item.cantidad + 1)} disabled={item.stockMaximo > 0 && item.cantidad >= item.stockMaximo} className="w-6 h-6 flex items-center justify-center rounded-md text-textMuted hover:bg-white/[0.08] hover:text-textLight transition-colors disabled:opacity-40">
+                              <Plus size={12} />
+                           </button>
+                        </div>
                      </div>
                   </div>
                ))
             )}
          </div>
 
-         {/* Totales y Cobro (compacto: el detalle de pago se abre en el modal "Cobrar") */}
-         <div className="p-3 md:p-4 border-t border-stone-800 bg-stone-900/80 rounded-b-xl shrink-0">
-            <div className="flex justify-between items-center mb-1">
-               <span className="text-xs md:text-sm text-textMuted">Subtotal</span>
-               <span className="text-xs md:text-sm text-textLight font-medium">{fmtMoneda(cartSubtotal)}</span>
+         {/* Totales y Cobro */}
+         <div className="px-4 py-3.5 border-t border-line/70 shrink-0 space-y-2">
+            <div className="flex justify-between items-center">
+               <span className="text-[11px] text-textMuted">Subtotal</span>
+               <span className="text-[11px] text-textLight font-medium tabular-nums">{fmtMoneda(cartSubtotal)}</span>
             </div>
-            <div className="flex justify-between items-center mb-2">
-               <span className="text-xs md:text-sm text-textMuted">Descuento %</span>
-               <input
-                  type="number"
-                  min="0" max="100"
-                  value={discount}
-                  onChange={(e) => setDiscount(Number(e.target.value))}
-                  className="w-16 bg-surface border border-stone-700 rounded text-right px-2 py-1 text-xs md:text-sm text-textLight focus:outline-none focus:border-primary"
-               />
+            <div className="flex justify-between items-center">
+               <span className="text-[11px] text-textMuted">Descuento</span>
+               <div className="flex items-center gap-1">
+                  <input
+                     type="number"
+                     min="0" max="100"
+                     value={discount}
+                     onChange={(e) => setDiscount(Number(e.target.value))}
+                     className="w-14 bg-background border border-line rounded-lg text-right px-2 py-1 text-[11px] text-textLight focus:outline-none focus:border-primary/60 tabular-nums"
+                  />
+                  <span className="text-[11px] text-stone-500">%</span>
+               </div>
             </div>
-            <div className="flex justify-between items-center bg-stone-900 rounded-lg border border-stone-800 px-3 py-2 mb-3">
-               <span className="text-sm text-textLight font-bold">Total</span>
-               <span className="text-xl md:text-2xl text-primary font-black">{fmtMoneda(cartTotal)}</span>
+            <div className="flex items-end justify-between pt-1 pb-1.5">
+               <span className="text-[10px] uppercase tracking-[0.14em] text-stone-500 font-bold">Total</span>
+               <span className="text-[23px] leading-7 text-primary font-extrabold tabular-nums">{fmtMoneda(cartTotal)}</span>
             </div>
             <div className="flex gap-2">
                <button
                   onClick={() => setShowBudgetModal(true)}
                   disabled={cartItems.length === 0}
-                  className="flex-1 bg-amber-500 hover:bg-amber-600 disabled:bg-amber-500/30 disabled:text-white/50 text-white font-bold py-3 rounded-xl flex justify-center items-center gap-2 text-xs md:text-sm transition-colors shadow-lg shadow-amber-500/20"
+                  className="flex-1 border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 disabled:opacity-40 text-amber-300 font-semibold py-2.5 rounded-xl flex justify-center items-center gap-1.5 text-xs transition-colors"
                >
-                  <FileText size={15} />
+                  <FileText size={14} />
                   Presupuestar
                </button>
                <button
                   onClick={() => setShowCheckout(true)}
                   disabled={cartItems.length === 0 || loading}
-                  className="flex-[2] bg-emerald-500 hover:bg-emerald-600 disabled:bg-emerald-500/30 disabled:text-white/50 text-white font-bold py-3 rounded-xl flex justify-center items-center gap-2 text-xs md:text-sm uppercase tracking-wide transition-colors shadow-lg shadow-emerald-500/20"
+                  className="flex-[2] bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-white font-bold py-2.5 rounded-xl flex justify-center items-center gap-2 text-xs uppercase tracking-wide transition-all shadow-[0_12px_26px_-14px_rgba(16,185,129,0.8)]"
                >
-                  <ShoppingCart size={16} />
+                  <ShoppingCart size={15} />
                   Cobrar
                </button>
             </div>
@@ -488,55 +613,67 @@ const fmtMoneda = formatCurrency;
          {/* Columna Izquierda - Catálogo */}
          <div className="flex flex-col gap-3 md:gap-4 overflow-hidden min-h-0">
             {/* Buscador y Filtros */}
-            <div className="bg-surface p-3 md:p-4 rounded-xl border border-stone-800 shrink-0">
-               <div className="relative mb-3">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" size={20} />
-                  <input
-                     type="text"
-                     placeholder="Buscar producto..."
-                     value={searchTerm}
-                     onChange={(e) => setSearchTerm(e.target.value)}
-                     className="w-full bg-background border border-stone-700 rounded-lg pl-10 pr-4 py-2.5 text-textLight focus:ring-2 focus:ring-primary focus:outline-none"
-                  />
-               </div>
-               <div className="flex gap-2 overflow-x-auto pb-1 custom-scrollbar">
-                  <button
-                     onClick={() => setActiveCategory('')}
-                     className={`px-3 py-1.5 rounded-full text-xs whitespace-nowrap transition-colors ${activeCategory === '' ? 'bg-primary text-white' : 'bg-stone-800 text-textMuted hover:bg-stone-700'}`}
-                  >
-                     Todas
-                  </button>
-                  {categories.map((c) => (
-                     <button
-                        key={c._id}
-                        onClick={() => setActiveCategory(c._id)}
-                        className={`px-3 py-1.5 rounded-full text-xs whitespace-nowrap transition-colors flex items-center gap-1.5 border border-transparent`}
-                        style={{
-                           backgroundColor: activeCategory === c._id ? `${c.color}20` : '#1e293b',
-                           color: activeCategory === c._id ? c.color : '#94a3b8',
-                           borderColor: activeCategory === c._id ? c.color : 'transparent'
-                        }}
-                     >
-                        <Tag size={10} fill={activeCategory === c._id ? c.color : 'none'} />
-                        {c.nombre}
-                     </button>
-                  ))}
-               </div>
-               <div className="mt-2 pt-2 border-t border-stone-800">
+            <div className="bg-surface rounded-2xl border border-line/80 shadow-card shrink-0 overflow-hidden">
+               <div className="px-4 py-3 border-b border-line/60 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                     <div className="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                        <Tag size={14} />
+                     </div>
+                     <div className="min-w-0">
+                        <p className="text-xs font-bold text-textLight leading-tight">Catálogo</p>
+                        <p className="text-[10px] text-stone-500 leading-tight">{products.length} productos · {promotions.length} promos</p>
+                     </div>
+                  </div>
                   <button
                      onClick={() => setShowPromos(!showPromos)}
-                     className={`w-full px-3 py-2 rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-2 ${
-                        showPromos ? 'bg-gradient-to-r from-primary to-primaryDark text-white shadow-lg shadow-primary/20' : 'bg-stone-800 text-textMuted hover:text-textLight'
+                     className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 border transition-all shrink-0 ${
+                        showPromos ? 'bg-primary text-white border-primary shadow-[0_8px_18px_-10px_rgba(249,115,22,0.8)]' : 'bg-white/[0.04] text-textMuted border-line hover:text-textLight hover:bg-white/[0.07]'
                      }`}
                   >
-                     <Sparkles size={14} />
-                     {showPromos ? 'Mostrando Promociones' : `Promociones (${promotions.length})`}
+                     <Sparkles size={12} />
+                     Promos ({promotions.length})
                   </button>
+               </div>
+
+               <div className="p-3 space-y-2.5">
+                  <div className="relative">
+                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-500" size={16} />
+                     <input
+                        type="text"
+                        placeholder="Buscar producto por nombre, marca o categoría..."
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        className="w-full bg-background/70 border border-line rounded-xl pl-9 pr-4 py-2 text-textLight placeholder:text-stone-500 focus:ring-2 focus:ring-primary/20 focus:border-primary/60 focus:outline-none transition-all"
+                     />
+                  </div>
+                  <div className="flex gap-1.5 overflow-x-auto pb-0.5 custom-scrollbar">
+                     <button
+                        onClick={() => setActiveCategory('')}
+                        className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-all border ${activeCategory === '' ? 'bg-primary text-white border-primary shadow-[0_6px_16px_-8px_rgba(249,115,22,0.8)]' : 'bg-white/[0.03] text-textMuted border-line hover:bg-white/[0.06] hover:text-textLight'}`}
+                     >
+                        Todas
+                     </button>
+                     {categories.map((c) => (
+                        <button
+                           key={c._id}
+                           onClick={() => setActiveCategory(c._id)}
+                           className="px-3 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-all border flex items-center gap-1.5"
+                           style={{
+                              backgroundColor: activeCategory === c._id ? `${c.color}1f` : 'rgba(255,255,255,0.03)',
+                              color: activeCategory === c._id ? c.color : '#a89e8d',
+                              borderColor: activeCategory === c._id ? `${c.color}66` : '#2a2521'
+                           }}
+                        >
+                           <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: c.color }} />
+                           {c.nombre}
+                        </button>
+                     ))}
+                  </div>
                </div>
             </div>
 
             {/* Grid de Productos */}
-            <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar grid grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 md:gap-4 content-start pb-20 md:pb-0">
+            <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar grid grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 auto-rows-min gap-3 md:gap-4 content-start pb-20 md:pb-0">
                {loading ? (
                   <div className="col-span-full flex justify-center py-10">
                      <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
@@ -572,7 +709,7 @@ const fmtMoneda = formatCurrency;
 
          {/* Columna Derecha - Carrito (Solo Desktop, aparece al agregar productos) */}
          {cartItems.length > 0 && (
-            <div className="hidden md:flex bg-surface border border-stone-800 rounded-xl flex-col shadow-lg overflow-hidden min-h-0">
+            <div className="hidden md:flex bg-surface border border-line/80 rounded-2xl flex-col shadow-card overflow-hidden min-h-0">
                {cartPanel(null)}
             </div>
          )}
@@ -597,7 +734,7 @@ const fmtMoneda = formatCurrency;
          {showCartSheet && (
             <div className="fixed inset-0 z-50 md:hidden">
                <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setShowCartSheet(false)} />
-               <div className="absolute inset-x-0 bottom-0 bg-surface rounded-t-3xl border-t border-stone-700 shadow-2xl flex flex-col h-[92dvh] animate-slide-up">
+               <div className="absolute inset-x-0 bottom-0 bg-surface rounded-t-3xl border-t border-line shadow-2xl flex flex-col h-[92dvh] animate-slide-up">
                   <div className="shrink-0 w-full flex justify-center pt-3 pb-1">
                      <div className="w-10 h-1.5 bg-stone-700 rounded-full" />
                   </div>
@@ -611,8 +748,8 @@ const fmtMoneda = formatCurrency;
          {/* Modal Cobrar - detalle de pago */}
          {showCheckout && (
             <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/70 backdrop-blur-sm p-0 md:p-4" onClick={() => setShowCheckout(false)}>
-               <div className="bg-surface w-full md:max-w-lg rounded-t-2xl md:rounded-2xl border border-stone-700 shadow-2xl flex flex-col max-h-[92dvh]" onClick={(e) => e.stopPropagation()}>
-                  <div className="p-4 md:p-5 border-b border-stone-800 flex items-center justify-between shrink-0">
+               <div className="bg-surface w-full md:max-w-lg rounded-t-2xl md:rounded-2xl border border-line shadow-card flex flex-col max-h-[92dvh]" onClick={(e) => e.stopPropagation()}>
+                  <div className="p-4 md:p-5 border-b border-line/70 flex items-center justify-between shrink-0">
                      <h3 className="text-lg font-bold text-textLight flex items-center gap-2">
                         <ShoppingCart size={18} className="text-primary" /> Cobrar venta
                      </h3>
@@ -621,9 +758,12 @@ const fmtMoneda = formatCurrency;
 
                   <div className="p-4 md:p-5 space-y-3 overflow-y-auto custom-scrollbar flex-1 min-h-0">
                      {/* Total */}
-                     <div className="flex justify-between items-center bg-stone-900 rounded-xl border border-stone-800 px-4 py-3">
-                        <span className="text-sm text-textMuted font-semibold">Total a cobrar</span>
-                        <span className="text-2xl md:text-3xl text-primary font-black">{fmtMoneda(cartTotal)}</span>
+                     <div className="flex justify-between items-center bg-gradient-to-br from-primary/12 via-primary/[0.04] to-transparent rounded-xl border border-primary/20 px-4 py-3.5">
+                        <div>
+                           <p className="text-[9px] uppercase tracking-[0.14em] text-primary/80 font-bold">Total a cobrar</p>
+                           <p className="text-[11px] text-textMuted mt-0.5">{cartItems.reduce((a, i) => a + i.cantidad, 0)} ítems</p>
+                        </div>
+                        <span className="text-[26px] leading-8 text-primary font-extrabold tabular-nums">{fmtMoneda(cartTotal)}</span>
                      </div>
 
                      {/* Descuento */}
@@ -634,7 +774,7 @@ const fmtMoneda = formatCurrency;
                            min="0" max="100"
                            value={discount}
                            onChange={(e) => setDiscount(Number(e.target.value))}
-                           className="w-24 bg-background border border-stone-700 rounded-lg text-right px-3 py-2 text-sm text-textLight focus:outline-none focus:border-primary"
+                           className="w-24 bg-background border border-line rounded-lg text-right px-3 py-2 text-sm text-textLight focus:outline-none focus:border-primary"
                         />
                      </div>
 
@@ -646,8 +786,9 @@ const fmtMoneda = formatCurrency;
                               <button
                                  key={m}
                                  onClick={() => setMetodoPago(m)}
-                                 className={`py-2.5 rounded-lg text-xs font-semibold transition-colors border ${metodoPago === m ? 'bg-primary/20 border-primary text-primary' : 'bg-background border-stone-700 text-textMuted hover:border-stone-500'}`}
+                                 className={`relative py-2.5 rounded-xl text-xs font-semibold transition-all border ${metodoPago === m ? 'bg-primary/12 border-primary/50 text-primary shadow-[0_6px_18px_-12px_rgba(249,115,22,0.8)]' : 'bg-white/[0.02] border-line text-textMuted hover:border-stone-600 hover:text-textLight'}`}
                               >
+                                 {metodoPago === m && <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-primary" />}
                                  {getPaymentMethodLabel(m)}
                               </button>
                            ))}
@@ -665,14 +806,14 @@ const fmtMoneda = formatCurrency;
                                     type="number"
                                     value={montoRecibido}
                                     onChange={handleMontoChange}
-                                    className="w-full bg-background border border-stone-700 rounded-lg pl-7 pr-3 py-2.5 text-textLight focus:outline-none focus:border-primary font-bold"
+                                    className="w-full bg-background border border-line rounded-lg pl-7 pr-3 py-2.5 text-textLight focus:outline-none focus:border-primary font-bold"
                                     placeholder="0.00"
                                  />
                               </div>
                            </div>
                            <div>
                               <label className="text-xs text-textMuted block mb-1">Vuelto</label>
-                              <div className={`w-full bg-background px-3 py-2.5 rounded-lg border flex items-center h-[42px] ${vueltoCalculado < 0 ? 'border-danger/50 text-danger' : 'border-stone-800 text-emerald-400'} font-bold`}>
+                              <div className={`w-full bg-background px-3 py-2.5 rounded-lg border flex items-center h-[42px] ${vueltoCalculado < 0 ? 'border-danger/50 text-danger' : 'border-line/70 text-emerald-400'} font-bold`}>
                                  {vueltoCalculado < 0 ? 'Monto Inválido' : fmtMoneda(vueltoCalculado)}
                               </div>
                            </div>
@@ -681,7 +822,7 @@ const fmtMoneda = formatCurrency;
 
                      {/* Deducciones del medio de pago */}
                      {deduccionesPago.tieneDeducciones && (
-                        <div className="bg-stone-900/60 border border-stone-800 rounded-lg px-3 py-2 text-[11px] space-y-1">
+                        <div className="bg-stone-900/60 border border-line/70 rounded-lg px-3 py-2 text-[11px] space-y-1">
                            <div className="flex justify-between text-textMuted">
                               <span>Comisión Mercado Pago ({deduccionesPago.porcentajeMP}%)</span>
                               <span className="text-textLight font-semibold">-{fmtMoneda(deduccionesPago.comisionMP)}</span>
@@ -690,7 +831,7 @@ const fmtMoneda = formatCurrency;
                               <span>Retención IIBB ({deduccionesPago.porcentajeIIBB}%)</span>
                               <span className="text-textLight font-semibold">-{fmtMoneda(deduccionesPago.retencionIIBB)}</span>
                            </div>
-                           <div className="flex justify-between border-t border-stone-800 pt-1 text-amber-400 font-bold">
+                           <div className="flex justify-between border-t border-line/70 pt-1 text-amber-400 font-bold">
                               <span>Impuestos totales</span>
                               <span>-{fmtMoneda(deduccionesPago.impuestosPago)}</span>
                            </div>
@@ -705,7 +846,7 @@ const fmtMoneda = formatCurrency;
                      <div>
                         <label className="text-xs font-bold text-textMuted uppercase block mb-1.5">Cliente (opcional)</label>
                         {selectedCustomer ? (
-                           <div className="flex items-center justify-between bg-background border border-stone-700 rounded-lg px-3 py-2">
+                           <div className="flex items-center justify-between bg-background border border-line rounded-lg px-3 py-2">
                               <div className="flex items-center gap-2 min-w-0">
                                  <User size={16} className="text-primary shrink-0" />
                                  <div className="min-w-0">
@@ -723,7 +864,7 @@ const fmtMoneda = formatCurrency;
                         ) : (
                            <button
                               onClick={() => setShowCustomerModal(true)}
-                              className="w-full bg-background border border-stone-700 rounded-lg px-3 py-2 text-sm text-textMuted hover:border-primary hover:text-textLight transition-colors flex items-center gap-2"
+                              className="w-full bg-background border border-line rounded-lg px-3 py-2 text-sm text-textMuted hover:border-primary hover:text-textLight transition-colors flex items-center gap-2"
                            >
                               <User size={15} /> Agregar cliente
                            </button>
@@ -738,7 +879,7 @@ const fmtMoneda = formatCurrency;
                            value={fechaVenta}
                            max={toLocalDateTimeInput(new Date())}
                            onChange={(e) => setFechaVenta(e.target.value)}
-                           className="w-full bg-background border border-stone-700 rounded-lg px-3 py-2 text-sm text-textLight focus:outline-none focus:border-primary"
+                           className="w-full bg-background border border-line rounded-lg px-3 py-2 text-sm text-textLight focus:outline-none focus:border-primary"
                         />
                         <p className="text-[10px] text-textMuted mt-1">
                            Podés cargar ventas de días anteriores: se suman a ese día.
@@ -753,22 +894,22 @@ const fmtMoneda = formatCurrency;
                            value={notas}
                            onChange={(e) => setNotas(e.target.value)}
                            placeholder="Ej: pago parcial, aclaraciones..."
-                           className="w-full bg-background border border-stone-700 rounded-lg px-3 py-2 text-sm text-textLight focus:outline-none focus:border-primary"
+                           className="w-full bg-background border border-line rounded-lg px-3 py-2 text-sm text-textLight focus:outline-none focus:border-primary"
                         />
                      </div>
                   </div>
 
-                  <div className="p-4 md:p-5 border-t border-stone-800 flex gap-2 shrink-0 pb-5 md:pb-5">
+                  <div className="p-4 md:p-5 border-t border-line/70 flex gap-2 shrink-0 pb-5 md:pb-5">
                      <button
                         onClick={() => setShowCheckout(false)}
-                        className="flex-1 py-3 rounded-xl border border-stone-700 text-textMuted hover:text-textLight transition-colors text-sm font-medium"
+                        className="flex-1 py-3 rounded-xl border border-line text-textMuted hover:text-textLight transition-colors text-sm font-medium"
                      >
                         Cancelar
                      </button>
                      <button
                         onClick={handleCheckout}
                         disabled={cartItems.length === 0 || loading || (metodoPago === 'efectivo' && montoRecibido && parseFloat(montoRecibido) < cartTotal)}
-                        className="flex-[2] bg-emerald-500 hover:bg-emerald-600 disabled:bg-emerald-500/30 disabled:text-white/50 text-white font-bold py-3 rounded-xl flex justify-center items-center gap-2 text-sm uppercase tracking-wide transition-colors shadow-lg shadow-emerald-500/20"
+                        className="flex-[2] bg-gradient-to-r from-emerald-500 to-emerald-600 hover:brightness-110 disabled:opacity-40 text-white font-bold py-3 rounded-xl flex justify-center items-center gap-2 text-xs uppercase tracking-wide transition-all shadow-[0_14px_30px_-18px_rgba(16,185,129,0.9)]"
                      >
                         Confirmar venta
                      </button>
@@ -780,8 +921,8 @@ const fmtMoneda = formatCurrency;
          {/* Modal Selección Cliente */}
          {showCustomerModal && (
             <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/60 backdrop-blur-sm p-0 md:p-4" onClick={() => setShowCustomerModal(false)}>
-               <div className="bg-surface rounded-t-2xl md:rounded-2xl border border-stone-800 w-full md:max-w-md max-h-[85vh] flex flex-col overflow-hidden shadow-2xl animate-slide-up md:animate-none" onClick={e => e.stopPropagation()}>
-                  <div className="p-5 border-b border-stone-800 flex items-center justify-between shrink-0">
+               <div className="bg-surface rounded-t-2xl md:rounded-2xl border border-line/70 w-full md:max-w-md max-h-[85vh] flex flex-col overflow-hidden shadow-2xl animate-slide-up md:animate-none" onClick={e => e.stopPropagation()}>
+                  <div className="p-5 border-b border-line/70 flex items-center justify-between shrink-0">
                      <h3 className="text-lg font-bold text-textLight flex items-center gap-2">
                         <User size={18} className="text-primary" /> Seleccionar cliente
                      </h3>
@@ -795,14 +936,14 @@ const fmtMoneda = formatCurrency;
                            placeholder="Buscar por nombre o teléfono..."
                            value={customerSearch}
                            onChange={e => setCustomerSearch(e.target.value)}
-                           className="w-full bg-background border border-stone-700 rounded-lg pl-9 pr-3 py-2 text-sm text-textLight focus:outline-none focus:border-primary"
+                           className="w-full bg-background border border-line rounded-lg pl-9 pr-3 py-2 text-sm text-textLight focus:outline-none focus:border-primary"
                         />
                      </div>
-                     <div className="border-b border-stone-800 pb-4">
+                     <div className="border-b border-line/70 pb-4">
                         <p className="text-xs font-bold text-textMuted uppercase mb-2">Crear cliente rápido</p>
                         <div className="flex gap-2">
-                           <input type="text" placeholder="Nombre" value={newCustomerName} onChange={e => setNewCustomerName(e.target.value)} className="flex-1 min-w-0 bg-background border border-stone-700 rounded-lg px-3 py-2 text-sm text-textLight focus:outline-none focus:border-primary" />
-                           <input type="tel" placeholder="Tel" value={newCustomerPhone} onChange={e => setNewCustomerPhone(e.target.value)} className="w-24 bg-background border border-stone-700 rounded-lg px-3 py-2 text-sm text-textLight focus:outline-none focus:border-primary" />
+                           <input type="text" placeholder="Nombre" value={newCustomerName} onChange={e => setNewCustomerName(e.target.value)} className="flex-1 min-w-0 bg-background border border-line rounded-lg px-3 py-2 text-sm text-textLight focus:outline-none focus:border-primary" />
+                           <input type="tel" placeholder="Tel" value={newCustomerPhone} onChange={e => setNewCustomerPhone(e.target.value)} className="w-24 bg-background border border-line rounded-lg px-3 py-2 text-sm text-textLight focus:outline-none focus:border-primary" />
                            <button onClick={createQuickCustomer} className="bg-primary hover:bg-primaryDark text-white px-3 py-2 rounded-lg transition-colors flex items-center gap-1 text-sm font-medium shrink-0">
                               <UserPlus size={16} /> Crear
                            </button>
@@ -838,17 +979,33 @@ const fmtMoneda = formatCurrency;
 
          {/* Modal Interactivo de Producto Custom */}
          {activeCustomProduct && (
-            <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/80 backdrop-blur-sm p-0 md:p-4">
-               <div className="bg-surface w-full md:max-w-md rounded-t-2xl md:rounded-2xl border border-stone-700 shadow-2xl flex flex-col p-5 md:p-6 max-h-[90vh] overflow-y-auto custom-scrollbar animate-slide-up md:animate-none">
-                  <div className="flex justify-between items-center mb-4">
-                      <div>
-                         <h3 className="text-lg md:text-xl font-bold text-textLight">{activeCustomProduct.product.nombre}</h3>
-                         {activeCustomProduct.product.aspectoBolsa && (
-                            <p className="text-[11px] text-amber-400/90 mt-0.5">› {activeCustomProduct.product.aspectoBolsa}</p>
-                         )}
-                      </div>
-                      <button onClick={() => setActiveCustomProduct(null)} className="text-textMuted hover:text-textLight"><XCircle size={24} /></button>
-                   </div>
+            <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/80 backdrop-blur-md p-0 md:p-4 animate-fade-in">
+               <div className="bg-surface w-full md:max-w-lg rounded-t-3xl md:rounded-3xl border border-line shadow-card flex flex-col max-h-[92dvh] overflow-hidden animate-slide-up md:animate-pop-in">
+                  <div className="px-5 py-4 border-b border-line/70 flex items-start justify-between gap-3 shrink-0">
+                     <div className="flex items-start gap-3 min-w-0">
+                        <div className="w-9 h-9 rounded-xl bg-primary/10 border border-primary/20 text-primary flex items-center justify-center shrink-0">
+                           {activeCustomProduct.type === 'food' ? <Scale size={17} /> : <Tag size={16} />}
+                        </div>
+                        <div className="min-w-0">
+                           <p className="text-[9px] uppercase tracking-[0.16em] text-stone-500 font-bold">
+                              {activeCustomProduct.type === 'food' ? 'Venta suelta' : 'Precio manual'}
+                           </p>
+                           <h3 className="text-base font-bold text-textLight leading-snug line-clamp-2">{activeCustomProduct.product.nombre}</h3>
+                           {activeCustomProduct.product.aspectoBolsa && (
+                              <p className="text-[10px] text-amber-400/80 mt-0.5 line-clamp-1">{activeCustomProduct.product.aspectoBolsa}</p>
+                           )}
+                        </div>
+                     </div>
+                     <button
+                        onClick={() => setActiveCustomProduct(null)}
+                        className="w-8 h-8 rounded-lg flex items-center justify-center text-stone-500 hover:text-textLight hover:bg-white/[0.06] transition-colors shrink-0"
+                        title="Cerrar"
+                     >
+                        <X size={18} />
+                     </button>
+                  </div>
+
+                  <div className="p-5 overflow-y-auto custom-scrollbar flex-1 space-y-4">
 
                   {activeCustomProduct.type === 'generic' && (
                      <div className="space-y-4">
@@ -862,7 +1019,7 @@ const fmtMoneda = formatCurrency;
                                  step="0.01"
                                  value={customCostInput}
                                  onChange={(e) => setCustomCostInput(e.target.value)}
-                                 className="w-full bg-background border border-stone-700 rounded-xl pl-8 pr-4 py-3 text-textLight focus:ring-2 focus:ring-primary focus:outline-none font-bold text-lg"
+                                 className="w-full bg-background border border-line rounded-xl pl-8 pr-4 py-3 text-textLight focus:ring-2 focus:ring-primary focus:outline-none font-bold text-lg"
                                  placeholder="0.00"
                               />
                            </div>
@@ -877,7 +1034,7 @@ const fmtMoneda = formatCurrency;
                                  step="0.01"
                                  value={customPriceInput}
                                  onChange={(e) => setCustomPriceInput(e.target.value)}
-                                 className="w-full bg-background border border-stone-700 rounded-xl pl-8 pr-4 py-3 text-textLight focus:ring-2 focus:ring-primary focus:outline-none font-bold text-lg"
+                                 className="w-full bg-background border border-line rounded-xl pl-8 pr-4 py-3 text-textLight focus:ring-2 focus:ring-primary focus:outline-none font-bold text-lg"
                                  placeholder="0.00"
                                  autoFocus
                               />
@@ -891,10 +1048,10 @@ const fmtMoneda = formatCurrency;
                            const ganancia = venta - costo;
                            const margen = venta > 0 ? (ganancia / venta) * 100 : 0;
                            return (
-                              <div className="bg-stone-900 border border-stone-800 rounded-lg p-3 text-xs text-textMuted space-y-1">
+                              <div className="bg-stone-900 border border-line/70 rounded-lg p-3 text-xs text-textMuted space-y-1">
                                  <div className="flex justify-between"><span>Costo</span><span className="text-textLight">{formatCurrency(costo)}</span></div>
                                  <div className="flex justify-between"><span>Precio de venta</span><span className="text-primary font-bold">{formatCurrency(venta)}</span></div>
-                                 <div className="flex justify-between border-t border-stone-800 pt-1">
+                                 <div className="flex justify-between border-t border-line/70 pt-1">
                                     <span>Ganancia</span>
                                     <span className={ganancia >= 0 ? 'text-emerald-400 font-bold' : 'text-red-400 font-bold'}>
                                        {formatCurrency(ganancia)} ({margen.toFixed(1)}%)
@@ -924,113 +1081,300 @@ const fmtMoneda = formatCurrency;
 
                   {activeCustomProduct.type === 'food' && (
                      <div className="space-y-4">
-                        <div className="grid grid-cols-2 gap-3 mb-2">
-                           <div className="bg-stone-800/50 p-2 rounded-lg border border-stone-700">
-                              <p className="text-[10px] text-textMuted uppercase font-bold">Costo Bolsa</p>
-                              <p className="text-sm font-bold text-stone-300">{formatCurrency(activeCustomProduct.product.precioCompra)}</p>
-                           </div>
-                           <div className="bg-stone-800/50 p-2 rounded-lg border border-stone-700 text-right">
-                              <p className="text-[10px] text-textMuted uppercase font-bold">Venta Bolsa</p>
-                              <p className="text-sm font-bold text-primary">{formatCurrency(activeCustomProduct.product.precioVenta)}</p>
-                           </div>
-                        </div>
-
-                        <div>
-                           {(() => {
-                              const p = activeCustomProduct.product;
-                              const hasKilo = p.precioKilo && p.precioKilo > 0;
-                              const base = hasKilo ? Number(p.precioKilo) : (p.precioVenta / p.kilosPorBolsa);
-
-   return (
-                                 <div>
-                                    <div className="flex justify-between items-center mb-1">
-                                       <label className="text-xs font-bold text-textMuted uppercase">Margen de Venta Suelta (%)</label>
-                                       <span className="text-xs font-mono text-primary font-bold">{modalMargin}%</span>
+                        {/* Resumen de la bolsa + edición de costos */}
+                        {(() => {
+                           const p = activeCustomProduct.product;
+                           const kilos = Number(p.kilosPorBolsa) || 0;
+                           const costoBolsa = Number(p.precioCompra) || 0;
+                           const costoKilo = kilos > 0 ? costoBolsa / kilos : 0;
+                           const gananciaBolsa = (Number(p.precioVenta) || 0) - costoBolsa;
+                           const ventaKiloPublico = Number(p.precioKilo) > 0
+                              ? Number(p.precioKilo)
+                              : (kilos > 0 ? (Number(p.precioVenta) || 0) / kilos : 0);
+                           return (
+                              <div className="space-y-2">
+                                 <div className="grid grid-cols-2 gap-2">
+                                    <div className="rounded-xl border border-line/70 bg-white/[0.02] px-3 py-2.5">
+                                       <p className="text-[9px] uppercase tracking-[0.14em] text-stone-500 font-bold">Costo bolsa</p>
+                                       <p className="text-[13px] font-semibold text-textMuted tabular-nums mt-0.5">{formatCurrency(costoBolsa)}</p>
+                                       <p className="text-[9px] text-stone-600 mt-0.5 tabular-nums">{formatCurrency(costoKilo)}/kg</p>
                                     </div>
-                                    <input
-                                       type="range"
-                                       min="-50" max="100" step="1"
-                                       value={modalMargin}
-                                       onChange={(e) => setModalMargin(Number(e.target.value))}
-                                       className="w-full h-2 bg-stone-700 rounded-lg appearance-none cursor-pointer accent-primary"
-                                    />
-                                    <div className="flex justify-between items-center mt-1.5 bg-stone-900 border border-stone-800 rounded-lg px-3 py-2">
-                                       <span className="text-[11px] text-textMuted">
-                                          Base {hasKilo ? 'fija' : 'de bolsa'}: {formatCurrency(base)}/kg
-                                       </span>
-                                       <span className="text-sm font-mono text-primary font-bold">{formatCurrency(getPricePerKg(p, modalMargin))}/kg</span>
+                                    <div className="rounded-xl border border-primary/20 bg-primary/[0.06] px-3 py-2.5">
+                                       <p className="text-[9px] uppercase tracking-[0.14em] text-primary/70 font-bold">Venta bolsa</p>
+                                       <p className="text-[13px] font-bold text-primary tabular-nums mt-0.5">{formatCurrency(p.precioVenta)}</p>
+                                       <p className="text-[9px] text-stone-500 mt-0.5 tabular-nums">{formatCurrency(ventaKiloPublico)}/kg venta</p>
                                     </div>
                                  </div>
-                              );
-                           })()}
-                        </div>
+                                 <div className="flex items-center justify-between text-[10px] text-stone-500 px-1 gap-2">
+                                    <span className="truncate">Ganancia por bolsa: <span className="text-emerald-400 font-semibold">{formatCurrency(gananciaBolsa)}</span></span>
+                                    <div className="flex items-center gap-2 shrink-0">
+                                       <span>{kilos} kg por bolsa</span>
+                                       {esAdmin && !editingCosts && (
+                                          <button
+                                             onClick={() => openCostEditor(p)}
+                                             className="flex items-center gap-1 text-primary/80 hover:text-primary font-semibold transition-colors"
+                                             title="Editar costos y precios de venta"
+                                          >
+                                             <Pencil size={10} /> Editar precios
+                                          </button>
+                                       )}
+                                    </div>
+                                 </div>
 
-                        <hr className="border-stone-800" />
+                                 {editingCosts && (
+                                    <div className="rounded-xl border border-primary/25 bg-primary/[0.04] p-3 space-y-3 animate-fade-in">
+                                       <div className="flex items-center justify-between gap-2">
+                                          <div>
+                                             <p className="text-[9px] uppercase tracking-[0.14em] text-primary/80 font-bold">Editar costos y precios</p>
+                                             <p className="text-[10px] text-stone-500 mt-0.5">Se guarda en el producto para futuras ventas</p>
+                                          </div>
+                                          <button
+                                             onClick={() => setEditingCosts(false)}
+                                             className="w-6 h-6 rounded-md flex items-center justify-center text-stone-500 hover:text-textLight hover:bg-white/[0.06] transition-colors shrink-0"
+                                             title="Cerrar edición"
+                                          >
+                                             <X size={14} />
+                                          </button>
+                                       </div>
 
-                        <p className="text-sm text-textMuted">Seleccione el tipo de fraccionamiento</p>
+                                       <div className="grid grid-cols-2 gap-2">
+                                          <div>
+                                             <label className="text-[9px] uppercase tracking-[0.12em] text-stone-500 font-bold">Costo bolsa</label>
+                                             <div className="relative mt-1">
+                                                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-stone-500 text-[11px]">$</span>
+                                                <input
+                                                   type="number"
+                                                   min="0"
+                                                   step="0.01"
+                                                   value={costBagInput}
+                                                   onChange={(e) => handleCostBagChange(e.target.value)}
+                                                   className="w-full bg-background/70 border border-line rounded-lg pl-6 pr-2 h-9 text-xs font-semibold text-textLight focus:ring-2 focus:ring-primary/20 focus:border-primary/60 focus:outline-none tabular-nums"
+                                                />
+                                             </div>
+                                          </div>
+                                          <div>
+                                             <label className="text-[9px] uppercase tracking-[0.12em] text-stone-500 font-bold">Costo por kilo</label>
+                                             <div className="relative mt-1">
+                                                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-stone-500 text-[11px]">$</span>
+                                                <input
+                                                   type="number"
+                                                   min="0"
+                                                   step="0.01"
+                                                   value={costKgInput}
+                                                   onChange={(e) => handleCostKgChange(e.target.value)}
+                                                   className="w-full bg-background/70 border border-line rounded-lg pl-6 pr-8 h-9 text-xs font-semibold text-textLight focus:ring-2 focus:ring-primary/20 focus:border-primary/60 focus:outline-none tabular-nums"
+                                                />
+                                                <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[9px] text-stone-500">/kg</span>
+                                             </div>
+                                          </div>
+                                       </div>
 
-                        <div className="flex bg-stone-800 p-1 rounded-xl">
-                           <button onClick={() => setFoodSaleType('kilos')} className={`flex-1 py-2 text-sm font-bold rounded-lg transition-colors ${foodSaleType === 'kilos' ? 'bg-primary text-white' : 'text-textMuted hover:text-textLight'}`}>Por Kilos</button>
-                           <button onClick={() => setFoodSaleType('money')} className={`flex-1 py-2 text-sm font-bold rounded-lg transition-colors ${foodSaleType === 'money' ? 'bg-primary text-white' : 'text-textMuted hover:text-textLight'}`}>Por Importe ($)</button>
-                        </div>
+                                       <p className="text-[9px] text-stone-500">El costo por kilo se calcula sobre los {kilos} kg de la bolsa.</p>
 
-                        <div className="relative">
-                           {foodSaleType === 'money' && <span className="absolute left-4 top-1/2 -translate-y-1/2 text-stone-400 font-bold text-lg">$</span>}
-                           <input
-                              type="number"
-                              min="0.01" step="0.01"
-                              value={foodInputValue}
-                              onChange={(e) => setFoodInputValue(e.target.value)}
-                              className={`w-full bg-background border border-stone-700 rounded-xl ${foodSaleType === 'money' ? 'pl-8' : 'pl-4'} pr-16 py-3 text-textLight focus:ring-2 focus:ring-primary focus:outline-none font-bold text-lg`}
-                              placeholder={foodSaleType === 'money' ? '0.00' : '0.000'}
-                              autoFocus
-                           />
-                           {foodSaleType === 'kilos' && <span className="absolute right-4 top-1/2 -translate-y-1/2 text-stone-400 font-bold">Kg</span>}
-                        </div>
+                                       <div className="pt-2 border-t border-primary/15">
+                                          <p className="text-[9px] uppercase tracking-[0.14em] text-emerald-400/80 font-bold mb-2">Venta al público</p>
+                                          <div className="grid grid-cols-2 gap-2">
+                                             <div>
+                                                <label className="text-[9px] uppercase tracking-[0.12em] text-stone-500 font-bold">Venta bolsa</label>
+                                                <div className="relative mt-1">
+                                                   <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-stone-500 text-[11px]">$</span>
+                                                   <input
+                                                      type="number"
+                                                      min="0"
+                                                      step="0.01"
+                                                      value={saleBagInput}
+                                                      onChange={(e) => setSaleBagInput(e.target.value)}
+                                                      className="w-full bg-background/70 border border-line rounded-lg pl-6 pr-2 h-9 text-xs font-semibold text-textLight focus:ring-2 focus:ring-primary/20 focus:border-primary/60 focus:outline-none tabular-nums"
+                                                   />
+                                                </div>
+                                             </div>
+                                             <div>
+                                                <label className="text-[9px] uppercase tracking-[0.12em] text-stone-500 font-bold">Venta por kilo</label>
+                                                <div className="relative mt-1">
+                                                   <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-stone-500 text-[11px]">$</span>
+                                                   <input
+                                                      type="number"
+                                                      min="0"
+                                                      step="0.01"
+                                                      value={saleKgInput}
+                                                      onChange={(e) => setSaleKgInput(e.target.value)}
+                                                      className="w-full bg-background/70 border border-line rounded-lg pl-6 pr-8 h-9 text-xs font-semibold text-textLight focus:ring-2 focus:ring-primary/20 focus:border-primary/60 focus:outline-none tabular-nums"
+                                                   />
+                                                   <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[9px] text-stone-500">/kg</span>
+                                                </div>
+                                             </div>
+                                          </div>
+                                          <p className="text-[9px] text-stone-500 mt-1.5">El precio por kilo es el que se cobra en la venta suelta al público.</p>
+                                       </div>
 
-                        {foodSaleType === 'kilos' && (
-                           <div className="flex gap-2">
-                              {[0.25, 0.5, 1].map((kg) => (
-                                 <button
-                                    key={kg}
-                                    onClick={() => setFoodInputValue(String(kg))}
-                                    className={`flex-1 py-1.5 rounded-lg text-sm font-bold border transition-colors ${parseFloat(foodInputValue) === kg ? 'bg-primary/15 border-primary text-primary' : 'border-stone-700 text-textMuted hover:text-textLight hover:border-stone-500'}`}
-                                 >
-                                    {kg === 1 ? '1 Kg' : `${kg} Kg`}
-                                 </button>
-                              ))}
+                                       <div className="flex gap-2">
+                                          <button
+                                             onClick={() => setEditingCosts(false)}
+                                             className="flex-1 border border-line text-textMuted hover:text-textLight hover:border-stone-600 py-2 rounded-lg text-[11px] font-semibold transition-colors"
+                                          >
+                                             Cancelar
+                                          </button>
+                                          <button
+                                             onClick={saveProductChanges}
+                                             disabled={savingCosts}
+                                             className="flex-1 bg-primary hover:bg-primaryDark disabled:opacity-50 text-white py-2 rounded-lg text-[11px] font-bold transition-colors flex items-center justify-center gap-1.5"
+                                          >
+                                             {savingCosts ? <span className="w-3 h-3 border-2 border-white/40 border-t-white rounded-full animate-spin" /> : <Check size={13} />}
+                                             Guardar cambios
+                                          </button>
+                                       </div>
+                                    </div>
+                                 )}
+                              </div>
+                           );
+                        })()}
+
+                        {/* Margen de venta suelta */}
+                        {(() => {
+                           const p = activeCustomProduct.product;
+                           const hasKilo = p.precioKilo && p.precioKilo > 0;
+                           const base = hasKilo ? Number(p.precioKilo) : (p.precioVenta / p.kilosPorBolsa);
+                           return (
+                              <div className="rounded-xl border border-line/70 bg-white/[0.02] p-3.5 space-y-3">
+                                 <div className="flex items-center justify-between gap-3">
+                                    <div>
+                                       <p className="text-[9px] uppercase tracking-[0.14em] text-stone-500 font-bold">Margen de venta suelta</p>
+                                       <p className="text-[10px] text-stone-500 mt-0.5">Ajustá la ganancia por kilo</p>
+                                    </div>
+                                    <span className="text-xs font-bold text-primary bg-primary/10 border border-primary/20 px-2 py-1 rounded-lg tabular-nums shrink-0">{modalMargin}%</span>
+                                 </div>
+                                 <input
+                                    type="range"
+                                    min="-50" max="100" step="1"
+                                    value={modalMargin}
+                                    onChange={(e) => setModalMargin(Number(e.target.value))}
+                                    className="range-primary w-full"
+                                    style={{ '--fill': `${((modalMargin + 50) / 150) * 100}%` }}
+                                 />
+                                 <div className="flex gap-1.5">
+                                    {[0, 20, 42, 60].map((v) => (
+                                       <button
+                                          key={v}
+                                          onClick={() => setModalMargin(v)}
+                                          className={`flex-1 py-1 rounded-lg text-[10px] font-bold border transition-colors ${modalMargin === v ? 'bg-primary/15 border-primary/40 text-primary' : 'border-line text-stone-500 hover:text-textLight hover:border-stone-600'}`}
+                                       >
+                                          {v}%
+                                       </button>
+                                    ))}
+                                 </div>
+                                 <div className="flex items-center justify-between pt-2 border-t border-line/60">
+                                    <span className="text-[10px] text-stone-500">{hasKilo ? 'Base fija' : 'Base de bolsa'}: <span className="text-textMuted">{formatCurrency(base)}/kg</span></span>
+                                    <span className="text-[15px] font-extrabold text-primary tabular-nums">{formatCurrency(getPricePerKg(p, modalMargin))}<span className="text-[10px] text-stone-500 font-medium ml-0.5">/kg</span></span>
+                                 </div>
+                              </div>
+                           );
+                        })()}
+
+                        {/* Tipo de fraccionamiento */}
+                        <div className="space-y-2">
+                           <p className="text-[9px] uppercase tracking-[0.14em] text-stone-500 font-bold">Tipo de fraccionamiento</p>
+                           <div className="grid grid-cols-2 gap-1 rounded-xl bg-white/[0.03] border border-line/60 p-1">
+                              <button
+                                 onClick={() => setFoodSaleType('kilos')}
+                                 className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-[11px] font-bold transition-all ${foodSaleType === 'kilos' ? 'bg-primary text-white shadow-[0_6px_16px_-10px_rgba(249,115,22,0.9)]' : 'text-textMuted hover:text-textLight'}`}
+                              >
+                                 <Scale size={13} /> Por kilos
+                              </button>
+                              <button
+                                 onClick={() => setFoodSaleType('money')}
+                                 className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-[11px] font-bold transition-all ${foodSaleType === 'money' ? 'bg-primary text-white shadow-[0_6px_16px_-10px_rgba(249,115,22,0.9)]' : 'text-textMuted hover:text-textLight'}`}
+                              >
+                                 <Banknote size={13} /> Por importe
+                              </button>
                            </div>
-                        )}
-
-                        <div className="p-3 bg-stone-900 rounded-lg text-sm text-textMuted border border-stone-800">
-                           {(() => {
-                              const val = parseFloat(foodInputValue) || 0;
-const p = activeCustomProduct.product;
-                                  const pricePerKg = getPricePerKg(p, modalMargin);
-                              if (val <= 0) return "Ingrese un valor para calcular...";
-                              if (foodSaleType === 'kilos') {
-                                 return <div className="flex justify-between items-center text-base"><span>Total a cobrar:</span> <strong className="text-emerald-400 text-xl">{formatCurrency(val * pricePerKg)}</strong></div>;
-                              } else {
-                                 return <div className="flex justify-between items-center text-base"><span>Equivale a:</span> <strong className="text-primary text-xl">{(val / pricePerKg).toFixed(3)} Kg</strong></div>;
-                              }
-                           })()}
                         </div>
 
-                        <div className="flex gap-3 mt-4">
+                        {/* Cantidad / importe */}
+                        <div className="space-y-2">
+                           <label className="text-[9px] uppercase tracking-[0.14em] text-stone-500 font-bold">
+                              {foodSaleType === 'kilos' ? 'Kilos a vender' : 'Importe a cobrar'}
+                           </label>
+                           <div className="relative">
+                              {foodSaleType === 'money' && <span className="absolute left-4 top-1/2 -translate-y-1/2 text-stone-500 font-bold">$</span>}
+                              <input
+                                 type="number"
+                                 min="0.01" step="0.01"
+                                 value={foodInputValue}
+                                 onChange={(e) => setFoodInputValue(e.target.value)}
+                                 className={`w-full bg-background/70 border border-line rounded-xl ${foodSaleType === 'money' ? 'pl-9' : 'pl-4'} pr-14 h-12 text-textLight focus:ring-2 focus:ring-primary/25 focus:border-primary/60 focus:outline-none font-extrabold text-xl tabular-nums transition-all`}
+                                 placeholder="0.000"
+                                 autoFocus
+                              />
+                              {foodSaleType === 'kilos' && <span className="absolute right-4 top-1/2 -translate-y-1/2 text-stone-500 text-xs font-bold">Kg</span>}
+                           </div>
+
+                           {foodSaleType === 'kilos' && (
+                              <div className="flex gap-1.5">
+                                 {[0.25, 0.5, 1, 2].map((kg) => (
+                                    <button
+                                       key={kg}
+                                       onClick={() => setFoodInputValue(String(kg))}
+                                       className={`flex-1 py-1.5 rounded-lg text-[11px] font-bold border transition-colors ${parseFloat(foodInputValue) === kg ? 'bg-primary/15 border-primary/40 text-primary' : 'border-line text-stone-500 hover:text-textLight hover:border-stone-600'}`}
+                                    >
+                                       {kg} kg
+                                    </button>
+                                 ))}
+                              </div>
+                           )}
+                        </div>
+
+                        {/* Resultado */}
+                        {(() => {
+                           const val = parseFloat(foodInputValue) || 0;
+                           const p = activeCustomProduct.product;
+                           const pricePerKg = getPricePerKg(p, modalMargin);
+                           if (val <= 0) {
+                              return (
+                                 <div className="rounded-xl border border-dashed border-line/70 bg-white/[0.01] px-4 py-3.5 text-center">
+                                    <p className="text-[11px] text-stone-500">Ingresá kilos o importe para ver el total</p>
+                                 </div>
+                              );
+                           }
+                           if (foodSaleType === 'kilos') {
+                              return (
+                                 <div className="rounded-xl border border-emerald-500/25 bg-gradient-to-br from-emerald-500/[0.10] to-transparent px-4 py-3.5 flex items-center justify-between gap-3">
+                                    <div>
+                                       <p className="text-[9px] uppercase tracking-[0.14em] text-emerald-400/80 font-bold">Total a cobrar</p>
+                                       <p className="text-[10px] text-stone-500 mt-0.5 tabular-nums">{val} kg × {formatCurrency(pricePerKg)}/kg</p>
+                                    </div>
+                                    <p className="text-xl font-extrabold text-emerald-400 tabular-nums shrink-0">{formatCurrency(val * pricePerKg)}</p>
+                                 </div>
+                              );
+                           }
+                           return (
+                              <div className="rounded-xl border border-primary/25 bg-gradient-to-br from-primary/[0.10] to-transparent px-4 py-3.5 flex items-center justify-between gap-3">
+                                 <div>
+                                    <p className="text-[9px] uppercase tracking-[0.14em] text-primary/80 font-bold">Equivale a</p>
+                                    <p className="text-[10px] text-stone-500 mt-0.5 tabular-nums">a {formatCurrency(pricePerKg)}/kg</p>
+                                 </div>
+                                 <p className="text-xl font-extrabold text-primary tabular-nums shrink-0">{(val / pricePerKg).toFixed(3)} <span className="text-xs font-semibold">kg</span></p>
+                              </div>
+                           );
+                        })()}
+
+                        {/* Acciones */}
+                        <div className="grid grid-cols-[1fr_1.4fr] gap-2 pt-1">
                            <button
                               onClick={() => {
                                  const added = addToCart(activeCustomProduct.product);
                                  if (added) setActiveCustomProduct(null);
                               }}
-                              className="flex-1 border border-stone-700 hover:bg-stone-800 text-textLight font-bold py-3 rounded-xl transition-colors text-xs"
-                           >Normal (Bolsa)</button>
+                              className="border border-line text-textMuted hover:text-textLight hover:border-stone-600 font-semibold py-2.5 rounded-xl transition-colors text-[11px] flex items-center justify-center gap-1.5"
+                           >
+                              <Package size={14} /> Normal (bolsa)
+                           </button>
 
                            <button
                               onClick={() => {
                                  const val = parseFloat(foodInputValue);
                                  if (!val || val <= 0) return toast.error('Ingrese un valor válido');
                                  const p = activeCustomProduct.product;
-const pricePerKg = getPricePerKg(p, modalMargin);
+                                 const pricePerKg = getPricePerKg(p, modalMargin);
 
                                  let kilos = 0;
                                  let subtotal = 0;
@@ -1051,11 +1395,16 @@ const pricePerKg = getPricePerKg(p, modalMargin);
                                  });
                                  if (added) setActiveCustomProduct(null);
                               }}
-                              className="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3 rounded-xl transition-colors shadow-lg shadow-emerald-500/20 text-sm"
-                           >Vender Suelto</button>
+                              disabled={!(parseFloat(foodInputValue) > 0)}
+                              className="bg-gradient-to-r from-emerald-500 to-emerald-600 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold py-2.5 rounded-xl transition-all text-[11px] flex items-center justify-center gap-1.5 shadow-[0_12px_26px_-16px_rgba(16,185,129,0.9)]"
+                           >
+                              <ShoppingCart size={14} /> Vender suelto
+                           </button>
                         </div>
+                        <p className="text-center text-[9px] text-stone-600">El stock se descuenta automáticamente de la bolsa</p>
                      </div>
                   )}
+                  </div>
                </div>
             </div>
          )}
@@ -1063,8 +1412,8 @@ const pricePerKg = getPricePerKg(p, modalMargin);
          {/* Modal Presupuesto */}
          {showBudgetModal && (
             <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/70 backdrop-blur-sm p-0 md:p-4" onClick={() => setShowBudgetModal(false)}>
-               <div className="bg-surface rounded-t-2xl md:rounded-2xl border border-stone-700 w-full md:max-w-sm shadow-2xl animate-slide-up md:animate-none" onClick={e => e.stopPropagation()}>
-                  <div className="p-5 border-b border-stone-800">
+               <div className="bg-surface rounded-t-2xl md:rounded-2xl border border-line w-full md:max-w-sm shadow-2xl animate-slide-up md:animate-none" onClick={e => e.stopPropagation()}>
+                  <div className="p-5 border-b border-line/70">
                      <div className="flex justify-between items-center">
                         <h3 className="text-lg font-bold text-amber-400 flex items-center gap-2">
                            <FileText size={18} /> Presupuestar
@@ -1075,17 +1424,17 @@ const pricePerKg = getPricePerKg(p, modalMargin);
                   <div className="p-5 space-y-3">
                      <input type="text" placeholder="Nombre del cliente" value={budgetName}
                         onChange={e => setBudgetName(e.target.value)}
-                        className="w-full bg-background border border-stone-700 rounded-lg px-3 py-2 text-sm text-textLight focus:outline-none focus:border-amber-500" />
+                        className="w-full bg-background border border-line rounded-lg px-3 py-2 text-sm text-textLight focus:outline-none focus:border-amber-500" />
                      <input type="tel" placeholder="Teléfono (para WhatsApp)" value={budgetPhone}
                         onChange={e => setBudgetPhone(e.target.value)}
-                        className="w-full bg-background border border-stone-700 rounded-lg px-3 py-2 text-sm text-textLight focus:outline-none focus:border-amber-500" />
+                        className="w-full bg-background border border-line rounded-lg px-3 py-2 text-sm text-textLight focus:outline-none focus:border-amber-500" />
                      <textarea placeholder="Notas (opcional)" value={budgetNotas}
                         onChange={e => setBudgetNotas(e.target.value)} rows={2}
-                        className="w-full bg-background border border-stone-700 rounded-lg px-3 py-2 text-sm text-textLight focus:outline-none focus:border-amber-500 resize-none" />
+                        className="w-full bg-background border border-line rounded-lg px-3 py-2 text-sm text-textLight focus:outline-none focus:border-amber-500 resize-none" />
                   </div>
-                  <div className="flex gap-3 p-5 border-t border-stone-800 pb-6 md:pb-5">
+                  <div className="flex gap-3 p-5 border-t border-line/70 pb-6 md:pb-5">
                      <button onClick={() => setShowBudgetModal(false)}
-                        className="flex-1 py-2.5 rounded-lg border border-stone-700 text-textMuted hover:text-textLight transition-colors text-sm font-medium">
+                        className="flex-1 py-2.5 rounded-lg border border-line text-textMuted hover:text-textLight transition-colors text-sm font-medium">
                         Cancelar
                      </button>
                      <button onClick={() => { handleBudget(); setShowBudgetModal(false); }}
@@ -1100,7 +1449,7 @@ const pricePerKg = getPricePerKg(p, modalMargin);
          {/* Modal: cambiar precio puntual de una línea */}
          {editingPriceItem && (
             <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/80 backdrop-blur-sm p-0 md:p-4" onClick={() => setEditingPriceItem(null)}>
-               <div className="bg-surface w-full md:max-w-sm rounded-t-2xl md:rounded-2xl border border-stone-700 shadow-2xl p-5 md:p-6 animate-slide-up md:animate-none" onClick={(e) => e.stopPropagation()}>
+               <div className="bg-surface w-full md:max-w-sm rounded-t-2xl md:rounded-2xl border border-line shadow-2xl p-5 md:p-6 animate-slide-up md:animate-none" onClick={(e) => e.stopPropagation()}>
                   <div className="flex justify-between items-center mb-1">
                      <h3 className="text-lg font-bold text-textLight flex items-center gap-2"><Pencil size={16} className="text-primary" /> Cambiar precio</h3>
                      <button onClick={() => setEditingPriceItem(null)} className="text-textMuted hover:text-textLight"><X size={20} /></button>
@@ -1117,7 +1466,7 @@ const pricePerKg = getPricePerKg(p, modalMargin);
                         value={priceEditValue}
                         onChange={(e) => setPriceEditValue(e.target.value)}
                         onKeyDown={(e) => { if (e.key === 'Enter') savePriceEdit(); }}
-                        className="w-full bg-background border border-stone-700 rounded-xl pl-8 pr-4 py-3 text-textLight focus:ring-2 focus:ring-primary focus:outline-none font-bold text-lg"
+                        className="w-full bg-background border border-line rounded-xl pl-8 pr-4 py-3 text-textLight focus:ring-2 focus:ring-primary focus:outline-none font-bold text-lg"
                         placeholder="0.00"
                         autoFocus
                      />
@@ -1130,20 +1479,20 @@ const pricePerKg = getPricePerKg(p, modalMargin);
                      const gananciaU = val - costo;
                      const gananciaTotal = gananciaU * cantidad;
                      return (
-                        <div className="mt-3 bg-stone-900 border border-stone-800 rounded-lg p-3 text-xs text-textMuted space-y-1">
+                        <div className="mt-3 bg-stone-900 border border-line/70 rounded-lg p-3 text-xs text-textMuted space-y-1">
                            <div className="flex justify-between"><span>Precio actual</span><span className="text-textLight">{formatCurrency(editingPriceItem.precioVenta)}</span></div>
                            <div className="flex justify-between"><span>Costo</span><span className="text-textLight">{formatCurrency(costo)}</span></div>
                            <div className="flex justify-between"><span>Ganancia por unidad</span><span className={gananciaU >= 0 ? 'text-emerald-400 font-bold' : 'text-red-400 font-bold'}>{formatCurrency(gananciaU)}</span></div>
                            {cantidad > 1 && (
                               <div className="flex justify-between"><span>Ganancia total ({cantidad} u.)</span><span className={gananciaTotal >= 0 ? 'text-emerald-400 font-bold' : 'text-red-400 font-bold'}>{formatCurrency(gananciaTotal)}</span></div>
                            )}
-                           <div className="flex justify-between pt-1 border-t border-stone-800"><span>Subtotal</span><span className="text-primary font-bold">{formatCurrency(val * cantidad)}</span></div>
+                           <div className="flex justify-between pt-1 border-t border-line/70"><span>Subtotal</span><span className="text-primary font-bold">{formatCurrency(val * cantidad)}</span></div>
                         </div>
                      );
                   })()}
 
                   <div className="flex gap-3 mt-4">
-                     <button onClick={() => setEditingPriceItem(null)} className="flex-1 py-2.5 rounded-lg border border-stone-700 text-textMuted hover:text-textLight transition-colors text-sm font-medium">Cancelar</button>
+                     <button onClick={() => setEditingPriceItem(null)} className="flex-1 py-2.5 rounded-lg border border-line text-textMuted hover:text-textLight transition-colors text-sm font-medium">Cancelar</button>
                      <button onClick={savePriceEdit} className="flex-1 py-2.5 rounded-lg bg-primary hover:bg-primaryDark text-white font-bold text-sm transition-colors shadow-lg shadow-primary/20">Guardar</button>
                   </div>
                </div>
