@@ -1,6 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useContext } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../api/axios';
+import { AuthContext } from '../context/AuthContext';
+import { DEMO_MASK } from '../utils/demoMode';
 import { BarChart, Bar, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
 import {
   TrendingUp, ShoppingCart, DollarSign, Receipt, AlertTriangle, Package,
@@ -19,8 +21,11 @@ const META_GANANCIA_DIARIA_DEFECTO = 30000;
 const formatCurrency = (val) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(val);
 
 const formatNum = (val) => {
+  if (val === DEMO_MASK) return DEMO_MASK;
   if (val === undefined || val === null) return '0';
-  return Number.isInteger(val) ? val.toLocaleString('es-AR') : Number(val).toLocaleString('es-AR', { maximumFractionDigits: 0 });
+  const n = Number(val);
+  if (!Number.isFinite(n)) return '0';
+  return Number.isInteger(n) ? n.toLocaleString('es-AR') : n.toLocaleString('es-AR', { maximumFractionDigits: 0 });
 };
 
 const formatHours = (iso) => {
@@ -136,6 +141,8 @@ const BuscadorClientesRapido = () => {
 };
 
 const Dashboard = () => {
+  const { user } = useContext(AuthContext);
+  const esDemo = user?.rol === 'demo';
   const [summary, setSummary] = useState(null);
   const [globalStats, setGlobalStats] = useState(null);
   const [lowStock, setLowStock] = useState([]);
@@ -567,7 +574,7 @@ const Dashboard = () => {
                       </span>
                       <p className="text-[11px] font-semibold text-textLight">Facturación</p>
                     </div>
-                    <span className={'text-[10px] font-bold tabular-nums ' + (supero ? 'text-emerald-400' : 'text-primary')}>{pctDiaria.toFixed(0)}%</span>
+                    <span className={'text-[10px] font-bold tabular-nums ' + (supero ? 'text-emerald-400' : 'text-primary')}>{esDemo ? DEMO_MASK : `${pctDiaria.toFixed(0)}%`}</span>
                   </div>
                   <div className="mt-2 flex items-baseline justify-between gap-2">
                     <p className="text-[17px] font-extrabold text-textLight tabular-nums truncate">{formatCurrency(facturacionHoy)}</p>
@@ -576,11 +583,11 @@ const Dashboard = () => {
                   <div className="mt-2 h-2 rounded-full bg-white/[0.05] overflow-hidden">
                     <div
                       className={'h-full rounded-full progress-fill bg-gradient-to-r ' + (supero ? 'from-emerald-500 to-emerald-400' : pctDiaria >= 70 ? 'from-amber-500 to-amber-400' : 'from-primary to-orange-400')}
-                      style={{ width: Math.min(pctDiaria, 100) + '%' }}
+                      style={{ width: esDemo ? '0%' : Math.min(pctDiaria, 100) + '%' }}
                     />
                   </div>
                   <p className={'text-[10px] mt-1.5 ' + (supero ? 'text-emerald-400 font-semibold' : 'text-stone-500')}>
-                    {supero ? 'Meta superada' : 'Falta ' + formatCurrency(Math.max(0, metaDiaria - facturacionHoy))}
+                    {esDemo ? 'Datos ocultos en modo demo' : supero ? 'Meta superada' : 'Falta ' + formatCurrency(Math.max(0, metaDiaria - facturacionHoy))}
                   </p>
                 </div>
               );
@@ -598,7 +605,7 @@ const Dashboard = () => {
                       </span>
                       <p className="text-[11px] font-semibold text-textLight">Ganancia</p>
                     </div>
-                    <span className={'text-[10px] font-bold tabular-nums ' + (supero ? 'text-emerald-400' : 'text-violet-300')}>{pctGanancia.toFixed(0)}%</span>
+                    <span className={'text-[10px] font-bold tabular-nums ' + (supero ? 'text-emerald-400' : 'text-violet-300')}>{esDemo ? DEMO_MASK : `${pctGanancia.toFixed(0)}%`}</span>
                   </div>
                   <div className="mt-2 flex items-baseline justify-between gap-2">
                     <p className="text-[17px] font-extrabold text-textLight tabular-nums truncate">{formatCurrency(gananciaHoy)}</p>
@@ -607,11 +614,11 @@ const Dashboard = () => {
                   <div className="mt-2 h-2 rounded-full bg-white/[0.05] overflow-hidden">
                     <div
                       className={'h-full rounded-full progress-fill bg-gradient-to-r ' + (supero ? 'from-emerald-500 to-emerald-400' : pctGanancia >= 70 ? 'from-violet-500 to-purple-400' : 'from-primary to-orange-400')}
-                      style={{ width: Math.min(pctGanancia, 100) + '%' }}
+                      style={{ width: esDemo ? '0%' : Math.min(pctGanancia, 100) + '%' }}
                     />
                   </div>
                   <p className={'text-[10px] mt-1.5 ' + (supero ? 'text-emerald-400 font-semibold' : 'text-stone-500')}>
-                    {supero ? 'Meta superada' : 'Falta ' + formatCurrency(Math.max(0, metaGananciaDiaria - gananciaHoy))}
+                    {esDemo ? 'Datos ocultos en modo demo' : supero ? 'Meta superada' : 'Falta ' + formatCurrency(Math.max(0, metaGananciaDiaria - gananciaHoy))}
                   </p>
                 </div>
               );
@@ -660,21 +667,23 @@ const Dashboard = () => {
           <div className="mt-4">
             <div className="flex justify-between text-[10px] mb-1">
               <span className="text-stone-500">Meta mensual</span>
-              <span className="text-stone-500 tabular-nums">{pctMetaFacturacion.toFixed(0)}%</span>
+              <span className="text-stone-500 tabular-nums">{esDemo ? DEMO_MASK : `${pctMetaFacturacion.toFixed(0)}%`}</span>
             </div>
             <div className="h-2 bg-white/[0.05] rounded-full overflow-hidden">
               <div
                 className={'h-full rounded-full progress-fill bg-gradient-to-r ' + (pctMetaFacturacion >= 100 ? 'from-emerald-500 to-emerald-400' : pctMetaFacturacion >= 70 ? 'from-amber-500 to-amber-400' : 'from-primary to-orange-400')}
-                style={{ width: Math.min(100, pctMetaFacturacion) + '%' }}
+                style={{ width: esDemo ? '0%' : Math.min(100, pctMetaFacturacion) + '%' }}
               />
             </div>
             <p className="text-[10px] text-stone-500 mt-1">
-              {pctMetaFacturacion >= 100 ? '¡Meta lograda!' : 'Falta ' + formatCurrency(faltaMeta)}
+              {esDemo ? 'Datos ocultos en modo demo' : pctMetaFacturacion >= 100 ? '¡Meta lograda!' : 'Falta ' + formatCurrency(faltaMeta)}
             </p>
           </div>
 
           <div className="mt-3 pt-3 border-t border-line/60 flex items-center justify-between gap-2 text-[10px]">
-            {facturacionMesAnterior > 0 ? (
+            {esDemo ? (
+              <span className="text-stone-500">Datos ocultos</span>
+            ) : facturacionMesAnterior > 0 ? (
               <span className={pctFacturacion >= 100 ? 'text-emerald-400 font-semibold' : 'text-rose-400 font-semibold'}>
                 {pctFacturacion >= 100 ? '+' : ''}{(pctFacturacion - 100).toFixed(0)}% vs mes ant.
               </span>
@@ -834,6 +843,12 @@ const Dashboard = () => {
           </div>
 
           <div className="mt-5 h-72">
+            {esDemo ? (
+              <div className="h-full rounded-xl border border-dashed border-line/70 bg-white/[0.01] flex flex-col items-center justify-center gap-2 text-stone-500">
+                <span className="text-3xl font-extrabold tracking-[0.3em]">{DEMO_MASK}</span>
+                <span className="text-[10px] uppercase tracking-[0.14em]">Facturación y ganancia ocultas en modo demo</span>
+              </div>
+            ) : (
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={historico}>
                 <defs>
@@ -859,6 +874,7 @@ const Dashboard = () => {
                 <Area type="monotone" dataKey="gananciaNeta" stroke="#10b981" strokeWidth={2} fillOpacity={1} fill="url(#colorGanancia)" />
               </AreaChart>
             </ResponsiveContainer>
+            )}
           </div>
 
           <div className="mt-4 grid grid-cols-3 md:grid-cols-6 gap-2">
@@ -868,7 +884,7 @@ const Dashboard = () => {
                 <div key={h.mes} className={'rounded-xl border px-2.5 py-2 ' + (actual ? 'border-primary/30 bg-primary/[0.06]' : 'border-line/60 bg-white/[0.02]')}>
                   <p className="text-[9px] uppercase tracking-[0.1em] text-stone-500 font-bold truncate">{h.nombre}</p>
                   <p className="text-[11px] font-bold text-textLight tabular-nums truncate mt-0.5">{formatCurrency(h.facturacion)}</p>
-                  <p className={'text-[9px] tabular-nums truncate ' + (h.gananciaNeta >= 0 ? 'text-emerald-400' : 'text-red-400')}>{formatCurrency(h.gananciaNeta)}</p>
+                  <p className={'text-[9px] tabular-nums truncate ' + (typeof h.gananciaNeta === 'number' ? (h.gananciaNeta >= 0 ? 'text-emerald-400' : 'text-red-400') : 'text-stone-500')}>{formatCurrency(h.gananciaNeta)}</p>
                 </div>
               );
             })}
@@ -887,6 +903,12 @@ const Dashboard = () => {
             <span className="text-[9px] text-stone-500 bg-white/[0.04] border border-line/60 px-2 py-1 rounded-md uppercase tracking-[0.12em] font-bold">Hoy</span>
           </div>
           <div className="mt-4 h-64 w-full">
+            {esDemo ? (
+              <div className="h-full rounded-xl border border-dashed border-line/70 bg-white/[0.01] flex flex-col items-center justify-center gap-2 text-stone-500">
+                <span className="text-2xl font-extrabold tracking-[0.3em]">{DEMO_MASK}</span>
+                <span className="text-[10px] uppercase tracking-[0.14em]">Ventas por hora ocultas en modo demo</span>
+              </div>
+            ) : (
             <ResponsiveContainer width="100%" height="100%" minHeight={200}>
               <BarChart data={summary ? summary.chartData : []}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#1c1916" vertical={false} />
@@ -901,6 +923,7 @@ const Dashboard = () => {
                 <Bar dataKey="total" fill="#f97316" radius={[6, 6, 0, 0]} maxBarSize={38} />
               </BarChart>
             </ResponsiveContainer>
+            )}
           </div>
         </div>
 

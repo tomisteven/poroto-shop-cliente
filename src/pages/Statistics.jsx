@@ -10,6 +10,7 @@ import {
   Calendar, Info, CreditCard, ArrowRightLeft
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { DEMO_MASK, isDemoMode } from '../utils/demoMode';
 
 const formatCurrency = (value) =>
   new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(value);
@@ -17,9 +18,9 @@ const formatCurrency = (value) =>
 const SalesHeatmap = ({ data }) => {
   const navigate = useNavigate();
   const generateGrid = () => {
-    // Filtrar solo los días que tienen ventas
+    // Filtrar solo los días que tienen ventas (o datos enmascarados en modo demo)
     const activeDays = data
-      .filter(item => item.total > 0)
+      .filter(item => item.total > 0 || item.total === DEMO_MASK)
       .map(item => {
         const dateObj = new Date(item.date + 'T12:00:00');
         return {
@@ -34,7 +35,8 @@ const SalesHeatmap = ({ data }) => {
 
   const days = generateGrid();
 
-  const getColor = (total) => {
+  const getColor = (total, masked = false) => {
+    if (masked) return 'bg-stone-700';
     if (total > 100000) return 'bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.3)]';
     if (total >= 50000) return 'bg-orange-500 shadow-[0_0_10px_rgba(249,115,22,0.3)]';
     if (total > 20000) return 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.2)]';
@@ -87,7 +89,7 @@ const SalesHeatmap = ({ data }) => {
             <div
               key={idx}
               onClick={() => navigate(`/statistics/day/${day.date}`)}
-              className={`flex-shrink-0 w-40 min-h-[180px] rounded-3xl p-5 flex flex-col transition-all duration-300 hover:scale-105 hover:-translate-y-1 shadow-2xl relative overflow-hidden cursor-pointer group ${getColor(day.total)}`}
+              className={`flex-shrink-0 w-40 min-h-[180px] rounded-3xl p-5 flex flex-col transition-all duration-300 hover:scale-105 hover:-translate-y-1 shadow-2xl relative overflow-hidden cursor-pointer group ${getColor(day.total, day.total === DEMO_MASK)}`}
             >
               {/* Fondo decorativo */}
               <div className="absolute -right-4 -top-4 opacity-10 group-hover:opacity-20 transition-opacity">
@@ -154,6 +156,7 @@ const SalesHeatmap = ({ data }) => {
 };
 
 const Statistics = () => {
+  const esDemo = isDemoMode();
   const [stats, setStats] = useState(null);
   const [heatmap, setHeatmap] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -185,6 +188,13 @@ const Statistics = () => {
   }
 
   const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444', '#06b6d4'];
+
+  const valorCoste = stats?.productos?.valorCoste;
+  const valorVenta = stats?.productos?.valorVenta;
+  const tieneMontos = typeof valorCoste === 'number' && typeof valorVenta === 'number';
+  const margenPotencial = tieneMontos ? valorVenta - valorCoste : null;
+  const margenPotencialPct = tieneMontos && valorVenta > 0 ? ((valorVenta - valorCoste) / valorVenta * 100).toFixed(1) : null;
+  const datosEnmascarados = esDemo || valorCoste === DEMO_MASK;
 
   return (
     <div className="space-y-6 animate-fadeIn pb-10">
@@ -266,10 +276,12 @@ const Statistics = () => {
             <div className="p-4 bg-emerald-500/5 rounded-xl border border-emerald-500/20">
               <p className="text-emerald-500 text-sm font-medium">Margen Potencial Total</p>
               <p className="text-2xl font-bold text-emerald-400">
-                {formatCurrency(stats?.productos.valorVenta - stats?.productos.valorCoste)}
-                <span className="text-sm font-normal text-emerald-400/60 ml-2">
-                  ({((stats?.productos.valorVenta - stats?.productos.valorCoste) / stats?.productos.valorVenta * 100).toFixed(1)}%)
-                </span>
+                {tieneMontos ? formatCurrency(margenPotencial) : DEMO_MASK}
+                {tieneMontos && (
+                  <span className="text-sm font-normal text-emerald-400/60 ml-2">
+                    ({margenPotencialPct}%)
+                  </span>
+                )}
               </p>
             </div>
           </div>
@@ -282,6 +294,12 @@ const Statistics = () => {
             Inversión por Categoría
           </h3>
           <div className="flex-1 w-full h-[300px]">
+            {datosEnmascarados ? (
+              <div className="h-full flex flex-col items-center justify-center gap-2 text-stone-500">
+                <span className="text-3xl font-extrabold tracking-widest">{DEMO_MASK}</span>
+                <span className="text-[10px] uppercase tracking-[0.14em]">Datos ocultos en modo demo</span>
+              </div>
+            ) : (
             <ResponsiveContainer width="100%" height="100%" minHeight={200}>
               <PieChart>
                 <Pie
@@ -303,6 +321,7 @@ const Statistics = () => {
                 <Legend />
               </PieChart>
             </ResponsiveContainer>
+            )}
           </div>
         </div>
       </div>

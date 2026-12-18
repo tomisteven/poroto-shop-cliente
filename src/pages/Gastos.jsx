@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import api from '../api/axios';
 import { Receipt, Plus, Edit3, Trash2, Search, X } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { DEMO_MASK } from '../utils/demoMode';
 
 const formatCurrency = (val) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(val);
 
@@ -85,6 +86,7 @@ const Gastos = () => {
     : expenses;
 
   const totalGastos = filtered.reduce((sum, e) => sum + (Number(e.monto) || 0), 0);
+  const gastosEnmascarados = filtered.some(e => e.monto === DEMO_MASK);
 
   if (loading) {
     return <div className="flex h-64 items-center justify-center"><div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin" /></div>;
@@ -154,7 +156,7 @@ const Gastos = () => {
           <tfoot className="border-t border-stone-800">
             <tr>
               <td colSpan={3} className="px-4 py-3 text-right text-xs text-textMuted font-medium uppercase">Total Gastos</td>
-              <td className="px-4 py-3 text-right font-bold text-red-400 text-lg">{formatCurrency(totalGastos)}</td>
+              <td className="px-4 py-3 text-right font-bold text-red-400 text-lg">{gastosEnmascarados ? DEMO_MASK : formatCurrency(totalGastos)}</td>
               <td colSpan={2}></td>
             </tr>
           </tfoot>

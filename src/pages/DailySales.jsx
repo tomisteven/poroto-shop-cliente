@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { getPaymentMethodLabel } from '../utils/paymentFees';
+import { DEMO_MASK } from '../utils/demoMode';
 
 const formatCurrency = (val) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(val);
 
@@ -43,17 +44,20 @@ const DailySales = () => {
 
   const totals = sales.reduce((acc, sale) => {
     if (sale.estado === 'completada') {
-      acc.total += sale.totalFinal;
+      const monto = typeof sale.totalFinal === 'number' ? sale.totalFinal : 0;
+      acc.total += monto;
       acc.count += 1;
-      
+
       // Totales por método de pago para el resumen
-      if (sale.metodoPago === 'efectivo') acc.efectivo += sale.totalFinal;
-      if (sale.metodoPago === 'tarjeta') acc.tarjeta += sale.totalFinal;
-      if (sale.metodoPago === 'tarjeta_debito') acc.tarjeta_debito += sale.totalFinal;
-      if (sale.metodoPago === 'transferencia') acc.transferencia += sale.totalFinal;
+      if (sale.metodoPago === 'efectivo') acc.efectivo += monto;
+      if (sale.metodoPago === 'tarjeta') acc.tarjeta += monto;
+      if (sale.metodoPago === 'tarjeta_debito') acc.tarjeta_debito += monto;
+      if (sale.metodoPago === 'transferencia') acc.transferencia += monto;
     }
     return acc;
   }, { total: 0, count: 0, efectivo: 0, tarjeta: 0, tarjeta_debito: 0, transferencia: 0 });
+
+  const montosEnmascarados = sales.some(s => s.totalFinal === DEMO_MASK);
 
   return (
     <div className="space-y-6 flex flex-col h-full animate-in fade-in duration-500">
@@ -86,25 +90,25 @@ const DailySales = () => {
               <div className="flex gap-6">
                 <div>
                   <p className="text-[10px] text-textMuted font-bold uppercase mb-1">Total Día</p>
-                  <p className="text-xl font-black text-emerald-400">{formatCurrency(totals.total)}</p>
+                  <p className="text-xl font-black text-emerald-400">{montosEnmascarados ? DEMO_MASK : formatCurrency(totals.total)}</p>
                 </div>
                 <div className="h-10 w-[1px] bg-stone-800 self-center"></div>
                 <div className="flex gap-4">
                   <div>
                     <p className="text-[8px] text-textMuted font-bold uppercase">Efectivo</p>
-                    <p className="text-xs font-black text-textLight">{formatCurrency(totals.efectivo)}</p>
+                    <p className="text-xs font-black text-textLight">{montosEnmascarados ? DEMO_MASK : formatCurrency(totals.efectivo)}</p>
                   </div>
                   <div>
                     <p className="text-[8px] text-textMuted font-bold uppercase">Tarjeta</p>
-                    <p className="text-xs font-black text-textLight">{formatCurrency(totals.tarjeta)}</p>
+                    <p className="text-xs font-black text-textLight">{montosEnmascarados ? DEMO_MASK : formatCurrency(totals.tarjeta)}</p>
                   </div>
                   <div>
                     <p className="text-[8px] text-textMuted font-bold uppercase">Débito</p>
-                    <p className="text-xs font-black text-textLight">{formatCurrency(totals.tarjeta_debito)}</p>
+                    <p className="text-xs font-black text-textLight">{montosEnmascarados ? DEMO_MASK : formatCurrency(totals.tarjeta_debito)}</p>
                   </div>
                   <div>
                     <p className="text-[8px] text-textMuted font-bold uppercase">Transf.</p>
-                    <p className="text-xs font-black text-textLight">{formatCurrency(totals.transferencia)}</p>
+                    <p className="text-xs font-black text-textLight">{montosEnmascarados ? DEMO_MASK : formatCurrency(totals.transferencia)}</p>
                   </div>
                 </div>
               </div>

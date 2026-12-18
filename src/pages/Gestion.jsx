@@ -581,7 +581,7 @@ const Gestion = () => {
             <tfoot className="bg-stone-900/40 font-bold border-t border-stone-700">
               <tr>
                 <td colSpan={3} className="px-4 py-3 text-textLight">Total Gastos</td>
-                <td className="px-4 py-3 text-right text-red-400">{formatCurrency(expenses.reduce((sum, e) => sum + e.monto, 0))}</td>
+                <td className="px-4 py-3 text-right text-red-400">{expenses.some(e => e.monto === '*****') ? '*****' : formatCurrency(expenses.reduce((sum, e) => sum + (Number(e.monto) || 0), 0))}</td>
                 <td colSpan={2}></td>
               </tr>
             </tfoot>

@@ -325,7 +325,7 @@ const Calendario = () => {
     });
     const total = formInv.valorTotal !== '' && formInv.valorTotal != null
       ? Number(formInv.valorTotal)
-      : items.reduce((s, i) => s + (i.valorTotal || 0), 0);
+      : items.reduce((s, i) => s + (Number(i.valorTotal) || 0), 0);
     const payload = {
       titulo: formInv.titulo.trim(),
       descripcion: formInv.descripcion || undefined,

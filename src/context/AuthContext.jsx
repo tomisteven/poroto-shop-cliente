@@ -1,6 +1,7 @@
 import React, { createContext, useState, useEffect } from 'react';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
+import { setDemoMode } from '../utils/demoMode';
 
 export const AuthContext = createContext();
 
@@ -15,11 +16,15 @@ export const AuthProvider = ({ children }) => {
         try {
           // Validar el token obteniendo perfil
           const res = await api.get('/auth/me');
+          setDemoMode(res.data?.rol === 'demo');
           setUser({ ...res.data, token: JSON.parse(storedUser).token });
         } catch (error) {
+           setDemoMode(false);
            localStorage.removeItem('userInfo');
            setUser(null);
         }
+      } else {
+        setDemoMode(false);
       }
       setLoading(false);
     };
@@ -29,6 +34,7 @@ export const AuthProvider = ({ children }) => {
   const login = async (email, password) => {
     try {
       const res = await api.post('/auth/login', { email, password });
+      setDemoMode(res.data?.rol === 'demo');
       setUser(res.data);
       localStorage.setItem('userInfo', JSON.stringify(res.data));
       toast.success('Inicio de sesión exitoso');
@@ -41,6 +47,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
+    setDemoMode(false);
     localStorage.removeItem('userInfo');
     setUser(null);
     toast.success('Sesión cerrada');

@@ -254,7 +254,9 @@ const Promociones = () => {
         </div>
         <div className="bg-surface rounded-xl border border-stone-800 p-4">
           <p className="text-xs text-textMuted uppercase font-bold">Ganancia potencial</p>
-          <p className="text-2xl font-black text-primary mt-1">{formatCurrency(promotions.reduce((s, p) => s + p.ganancia, 0))}</p>
+          <p className="text-2xl font-black text-primary mt-1">
+            {promotions.some(p => p.ganancia === '*****') ? '*****' : formatCurrency(promotions.reduce((s, p) => s + (Number(p.ganancia) || 0), 0))}
+          </p>
         </div>
       </div>
 
@@ -312,7 +314,7 @@ const Promociones = () => {
                 <td className="px-4 py-3 text-right font-bold text-primary">{formatCurrency(p.ganancia)}</td>
                 <td className="px-4 py-3 text-center">
                   <span className={`px-2 py-0.5 rounded text-xs font-bold ${p.margen >= 30 ? 'bg-emerald-500/20 text-emerald-400' : p.margen >= 15 ? 'bg-primary/20 text-primary' : 'bg-amber-500/20 text-amber-400'}`}>
-                    {p.margen?.toFixed(1)}%
+                    {typeof p.margen === 'number' ? `${p.margen.toFixed(1)}%` : '*****'}
                   </span>
                 </td>
                 <td className="px-4 py-3 text-center">{getEstadoBadge(p.estado)}</td>
@@ -436,7 +438,7 @@ const Promociones = () => {
                                 </div>
                                 <div className="bg-stone-800/60 rounded-lg p-2">
                                   <p className="text-[10px] text-textMuted uppercase font-bold">Ganancia</p>
-                                  <p className="text-sm font-bold text-primary">{formatCurrency(prop.ganancia)} <span className="text-[10px]">({prop.margen?.toFixed(1)}%)</span></p>
+                                  <p className="text-sm font-bold text-primary">{formatCurrency(prop.ganancia)} <span className="text-[10px]">({typeof prop.margen === 'number' ? `${prop.margen.toFixed(1)}%` : '*****'})</span></p>
                                 </div>
                               </div>
                             </div>
@@ -533,7 +535,7 @@ const Promociones = () => {
                 </div>
                 <div className="text-right">
                   <p className="text-[10px] text-textMuted uppercase font-bold">Margen</p>
-                  <p className="text-2xl font-black text-emerald-400">{detailPromo.margen?.toFixed(1)}%</p>
+                  <p className="text-2xl font-black text-emerald-400">{typeof detailPromo.margen === 'number' ? `${detailPromo.margen.toFixed(1)}%` : '*****'}</p>
                 </div>
                 <div className="text-right">
                   <p className="text-[10px] text-textMuted uppercase font-bold">Estado</p>
@@ -626,7 +628,7 @@ const Promociones = () => {
                   </div>
                   <div className="bg-stone-800/60 rounded-lg p-2">
                     <p className="text-[10px] text-textMuted uppercase font-bold">Margen</p>
-                    <p className="text-sm font-bold text-emerald-400">{editPreview.margen.toFixed(1)}%</p>
+                    <p className="text-sm font-bold text-emerald-400">{typeof editPreview.margen === 'number' ? `${editPreview.margen.toFixed(1)}%` : '*****'}</p>
                   </div>
                 </div>
               )}

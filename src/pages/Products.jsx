@@ -15,8 +15,12 @@ const formatStock = (val) => {
 };
 
 const calculateMargin = (compra, venta) => {
-  if (!compra || compra === 0) return 0;
-  return (((venta - compra) / compra) * 100).toFixed(2);
+  if (compra === '*****' || venta === '*****') return null;
+  const c = Number(compra);
+  const v = Number(venta);
+  if (!Number.isFinite(c) || !Number.isFinite(v)) return null;
+  if (!c) return '0.00';
+  return (((v - c) / c) * 100).toFixed(2);
 };
 
 const ProductTableRow = React.memo(function ProductTableRow({ p, isSelected, isAdmin, onToggleSelect, onQuickAdjust, onOpenStock, onOpenEdit, onDelete, onToggleCatalogo, onPrint }) {
@@ -87,8 +91,8 @@ const ProductTableRow = React.memo(function ProductTableRow({ p, isSelected, isA
         )}
       </td>
       <td className="px-3 py-3 text-right">
-        <span className={`inline-flex text-[10px] font-bold px-1.5 py-0.5 rounded tabular-nums ${Number(margen) >= 30 ? 'bg-emerald-500/10 text-emerald-400' : 'bg-amber-500/10 text-amber-400'}`}>
-          {margen}%
+        <span className={`inline-flex text-[10px] font-bold px-1.5 py-0.5 rounded tabular-nums ${margen === null ? 'bg-white/[0.04] text-stone-500' : Number(margen) >= 30 ? 'bg-emerald-500/10 text-emerald-400' : 'bg-amber-500/10 text-amber-400'}`}>
+          {margen !== null ? `${margen}%` : '*****'}
         </span>
       </td>
       <td className="px-3 py-3">
@@ -138,8 +142,8 @@ const ProductCardRow = React.memo(function ProductCardRow({ p, isSelected, isAdm
             <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${!stockOk ? 'bg-red-500/15 text-red-400' : stockBajo ? 'bg-amber-500/15 text-amber-400' : 'bg-emerald-500/12 text-emerald-400'}`}>
               {formatStock(p.stock)} {p.unidadMedida === 'unidad' ? 'u.' : p.unidadMedida}
             </span>
-            <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${Number(margen) >= 30 ? 'bg-emerald-500/10 text-emerald-400' : 'bg-amber-500/10 text-amber-400'}`}>
-              Margen {margen}%
+            <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${margen === null ? 'bg-white/[0.04] text-stone-500' : Number(margen) >= 30 ? 'bg-emerald-500/10 text-emerald-400' : 'bg-amber-500/10 text-amber-400'}`}>
+              Margen {margen !== null ? `${margen}%` : '*****'}
             </span>
             {p.esGenerico && <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-violet-500/12 text-violet-300">Genérico</span>}
             {p.esBolsaAlimento && <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-500/12 text-amber-300">Bolsa</span>}
@@ -1177,7 +1181,7 @@ onOpenEdit={openEditModal}
                            <input 
                               type="number" 
                               step="0.1" 
-                              value={calculateMargin(formData.precioCompra, formData.precioVenta)} 
+                              value={calculateMargin(formData.precioCompra, formData.precioVenta) ?? ''}
                               onChange={handleMarginChange} 
                               className="w-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-bold rounded-lg px-4 py-2 focus:ring-1 focus:ring-emerald-500 focus:outline-none" 
                            />

@@ -114,7 +114,9 @@ const Users = () => {
                     <td className="px-6 py-4">
                        <div className="flex items-center text-xs font-semibold uppercase">
                           {u.rol === 'admin' ? <ShieldCheck size={14} className="text-primary mr-1" /> : <ShieldAlert size={14} className="text-stone-400 mr-1" />}
-                          <span className={u.rol === 'admin' ? 'text-primary' : 'text-stone-400'}>{u.rol}</span>
+                          <span className={u.rol === 'admin' ? 'text-primary' : u.rol === 'demo' ? 'text-sky-400' : 'text-stone-400'}>
+                            {u.rol === 'demo' ? 'Demo' : u.rol}
+                          </span>
                        </div>
                     </td>
                     <td className="px-6 py-4">
@@ -172,6 +174,7 @@ const Users = () => {
                      <select value={formData.rol} onChange={(e) => setFormData({...formData, rol: e.target.value})} className="w-full bg-background border border-stone-700 rounded-lg px-4 py-3 text-textLight focus:ring-1 focus:ring-primary focus:outline-none">
                         <option value="empleado">Empleado</option>
                         <option value="admin">Administrador</option>
+                        <option value="demo">Demo (solo visualización)</option>
                      </select>
                   </div>
                   <div>

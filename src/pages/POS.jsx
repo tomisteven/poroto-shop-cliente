@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { calcularDeduccionesPago, getPaymentMethodLabel } from '../utils/paymentFees';
+import { DEMO_MASK } from '../utils/demoMode';
 
 const arsFormat = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' });
 const formatCurrency = (val) => arsFormat.format(val);
@@ -29,8 +30,9 @@ const ProductCard = React.memo(function ProductCard({ p, qty, onOpenCustom, onAd
    const categoria = p.categoria?.nombre || 'Sin categoría';
    const esFraccionable = Boolean(p.esBolsaAlimento) && (Number(p.kilosPorBolsa) || 0) > 0;
 
+   const costoEnmascarado = p.precioCompra === DEMO_MASK;
    let gananciaKilo = 0;
-   if (esFraccionable) {
+   if (esFraccionable && !costoEnmascarado) {
       const kilos = Number(p.kilosPorBolsa) || 0;
       const costoKilo = (Number(p.precioCompra) || 0) / kilos;
       const precioKilo = (Number(p.precioKilo) || 0) > 0
@@ -72,8 +74,8 @@ const ProductCard = React.memo(function ProductCard({ p, qty, onOpenCustom, onAd
                   <span className="text-[10px] text-textMuted">Bolsa {p.kilosPorBolsa} kg</span>
                )}
                {esFraccionable && (
-                  <span className={`text-[10px] font-semibold ${gananciaKilo >= 0 ? 'text-emerald-400' : 'text-red-400'}`} title="Ganancia por kilo de alimento fraccionado">
-                     {formatCurrency(gananciaKilo)}/kg
+                  <span className={`text-[10px] font-semibold ${costoEnmascarado ? 'text-stone-500' : gananciaKilo >= 0 ? 'text-emerald-400' : 'text-red-400'}`} title="Ganancia por kilo de alimento fraccionado">
+                     {costoEnmascarado ? DEMO_MASK : formatCurrency(gananciaKilo)}/kg
                   </span>
                )}
             </div>
@@ -164,6 +166,7 @@ const POS = () => {
    const [showBudgetModal, setShowBudgetModal] = useState(false);
    const [showCartSheet, setShowCartSheet] = useState(false);
    const [showCheckout, setShowCheckout] = useState(false);
+   const [demoSaleMessage, setDemoSaleMessage] = useState('');
 
    // Edición de precio puntual de una línea del carrito (sin tocar el precio del producto)
    const [editingPriceItem, setEditingPriceItem] = useState(null);
@@ -418,7 +421,13 @@ const POS = () => {
          const esOtroDia = (fechaVenta || '').slice(0, 10) !== fechaLocalHoy();
          toast.success(esOtroDia ? 'Venta registrada en la fecha seleccionada' : 'Venta registrada con éxito');
       } catch (error) {
-         toast.error(error.response?.data?.message || 'Error al procesar la venta');
+         const data = error.response?.data;
+         if (data?.code === 'DEMO_SALE_BLOCKED') {
+            setShowCheckout(false);
+            setDemoSaleMessage(data.message || 'Con el usuario de demostración no se puede generar la venta. La venta se realizaría correctamente con un usuario autorizado.');
+            return;
+         }
+         toast.error(data?.message || 'Error al procesar la venta');
       }
    };
 
@@ -1085,9 +1094,10 @@ const fmtMoneda = formatCurrency;
                         {(() => {
                            const p = activeCustomProduct.product;
                            const kilos = Number(p.kilosPorBolsa) || 0;
-                           const costoBolsa = Number(p.precioCompra) || 0;
-                           const costoKilo = kilos > 0 ? costoBolsa / kilos : 0;
-                           const gananciaBolsa = (Number(p.precioVenta) || 0) - costoBolsa;
+                           const costoEnmascarado = p.precioCompra === DEMO_MASK;
+                           const costoBolsa = costoEnmascarado ? null : (Number(p.precioCompra) || 0);
+                           const costoKilo = costoBolsa === null ? null : (kilos > 0 ? costoBolsa / kilos : 0);
+                           const gananciaBolsa = costoBolsa === null ? null : (Number(p.precioVenta) || 0) - costoBolsa;
                            const ventaKiloPublico = Number(p.precioKilo) > 0
                               ? Number(p.precioKilo)
                               : (kilos > 0 ? (Number(p.precioVenta) || 0) / kilos : 0);
@@ -1096,8 +1106,8 @@ const fmtMoneda = formatCurrency;
                                  <div className="grid grid-cols-2 gap-2">
                                     <div className="rounded-xl border border-line/70 bg-white/[0.02] px-3 py-2.5">
                                        <p className="text-[9px] uppercase tracking-[0.14em] text-stone-500 font-bold">Costo bolsa</p>
-                                       <p className="text-[13px] font-semibold text-textMuted tabular-nums mt-0.5">{formatCurrency(costoBolsa)}</p>
-                                       <p className="text-[9px] text-stone-600 mt-0.5 tabular-nums">{formatCurrency(costoKilo)}/kg</p>
+                                       <p className="text-[13px] font-semibold text-textMuted tabular-nums mt-0.5">{costoBolsa === null ? DEMO_MASK : formatCurrency(costoBolsa)}</p>
+                                       <p className="text-[9px] text-stone-600 mt-0.5 tabular-nums">{costoKilo === null ? DEMO_MASK : `${formatCurrency(costoKilo)}/kg`}</p>
                                     </div>
                                     <div className="rounded-xl border border-primary/20 bg-primary/[0.06] px-3 py-2.5">
                                        <p className="text-[9px] uppercase tracking-[0.14em] text-primary/70 font-bold">Venta bolsa</p>
@@ -1106,7 +1116,7 @@ const fmtMoneda = formatCurrency;
                                     </div>
                                  </div>
                                  <div className="flex items-center justify-between text-[10px] text-stone-500 px-1 gap-2">
-                                    <span className="truncate">Ganancia por bolsa: <span className="text-emerald-400 font-semibold">{formatCurrency(gananciaBolsa)}</span></span>
+                                    <span className="truncate">Ganancia por bolsa: <span className="text-emerald-400 font-semibold">{gananciaBolsa === null ? DEMO_MASK : formatCurrency(gananciaBolsa)}</span></span>
                                     <div className="flex items-center gap-2 shrink-0">
                                        <span>{kilos} kg por bolsa</span>
                                        {esAdmin && !editingCosts && (
@@ -1495,6 +1505,35 @@ const fmtMoneda = formatCurrency;
                      <button onClick={() => setEditingPriceItem(null)} className="flex-1 py-2.5 rounded-lg border border-line text-textMuted hover:text-textLight transition-colors text-sm font-medium">Cancelar</button>
                      <button onClick={savePriceEdit} className="flex-1 py-2.5 rounded-lg bg-primary hover:bg-primaryDark text-white font-bold text-sm transition-colors shadow-lg shadow-primary/20">Guardar</button>
                   </div>
+               </div>
+            </div>
+         )}
+
+         {/* Aviso: usuario demo no puede generar ventas */}
+         {demoSaleMessage && (
+            <div
+               className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in"
+               onClick={() => setDemoSaleMessage('')}
+            >
+               <div
+                  className="bg-surface w-full max-w-sm rounded-3xl border border-line shadow-card p-6 text-center animate-pop-in"
+                  onClick={(e) => e.stopPropagation()}
+               >
+                  <div className="w-12 h-12 mx-auto rounded-2xl bg-primary/10 border border-primary/20 text-primary flex items-center justify-center shadow-glow">
+                     <Sparkles size={22} />
+                  </div>
+                  <p className="mt-4 text-[9px] uppercase tracking-[0.16em] text-stone-500 font-bold">Usuario de demostración</p>
+                  <h3 className="mt-1 font-display text-lg font-bold text-textLight">Venta no registrada</h3>
+                  <p className="mt-2 text-xs text-textMuted leading-relaxed">{demoSaleMessage}</p>
+                  <p className="mt-3 text-[10px] text-stone-500 bg-white/[0.03] border border-line/60 rounded-lg px-3 py-2">
+                     No se modificó el stock ni se guardó ningún registro.
+                  </p>
+                  <button
+                     onClick={() => setDemoSaleMessage('')}
+                     className="mt-5 w-full py-2.5 rounded-xl bg-gradient-to-r from-primary to-primaryDark hover:brightness-110 text-white text-xs font-bold transition-all shadow-[0_12px_26px_-16px_rgba(249,115,22,0.9)]"
+                  >
+                     Entendido
+                  </button>
                </div>
             </div>
          )}

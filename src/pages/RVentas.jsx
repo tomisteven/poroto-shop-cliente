@@ -9,6 +9,7 @@ import {
   Percent, Download, Weight, Box
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { DEMO_MASK, isDemoMode } from '../utils/demoMode';
 
 const formatCurrency = (val) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(val);
 
@@ -19,6 +20,7 @@ const fmt = (val) => {
 };
 
 const RVentas = () => {
+  const esDemo = isDemoMode();
   const [data, setData] = useState(null);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -75,20 +77,30 @@ const RVentas = () => {
   const totalUnidad = sortedProducts.reduce((acc, p) => acc + p.cantidadUnidad, 0);
   const totalSuelta = sortedProducts.reduce((acc, p) => acc + p.cantidadSuelta, 0);
 
-  const filteredSummary = {
-    facturacionTotal: filteredByCategory.reduce((acc, p) => acc + p.ingresosGenerados, 0),
-    costoTotal: filteredByCategory.reduce((acc, p) => acc + p.costoTotal, 0),
-    gananciaTotal: filteredByCategory.reduce((acc, p) => acc + p.ganancia, 0),
-    margenGeneral: (() => {
-      const ing = filteredByCategory.reduce((acc, p) => acc + p.ingresosGenerados, 0);
-      const cost = filteredByCategory.reduce((acc, p) => acc + p.costoTotal, 0);
-      return ing > 0 ? ((ing - cost) / ing * 100) : 0;
-    })(),
-    totalVentas: data?.summary.totalVentas || 0,
-    productosConVentas: filteredByCategory.filter(p => p.cantidadVendida > 0).length
-  };
+  const filteredSummary = esDemo
+    ? {
+        facturacionTotal: DEMO_MASK,
+        costoTotal: DEMO_MASK,
+        gananciaTotal: DEMO_MASK,
+        margenGeneral: DEMO_MASK,
+        totalVentas: data?.summary.totalVentas || 0,
+        productosConVentas: filteredByCategory.filter(p => p.cantidadVendida > 0).length
+      }
+    : {
+        facturacionTotal: filteredByCategory.reduce((acc, p) => acc + p.ingresosGenerados, 0),
+        costoTotal: filteredByCategory.reduce((acc, p) => acc + p.costoTotal, 0),
+        gananciaTotal: filteredByCategory.reduce((acc, p) => acc + p.ganancia, 0),
+        margenGeneral: (() => {
+          const ing = filteredByCategory.reduce((acc, p) => acc + p.ingresosGenerados, 0);
+          const cost = filteredByCategory.reduce((acc, p) => acc + p.costoTotal, 0);
+          return ing > 0 ? ((ing - cost) / ing * 100) : 0;
+        })(),
+        totalVentas: data?.summary.totalVentas || 0,
+        productosConVentas: filteredByCategory.filter(p => p.cantidadVendida > 0).length
+      };
 
   const exportToCSV = () => {
+    if (esDemo) return toast.error('La exportación no está disponible en el usuario de demostración');
     if (!data || !data.products.length) return toast.error('No hay datos para exportar');
 
     let csvContent = "data:text/csv;charset=utf-8,";
@@ -182,7 +194,7 @@ const RVentas = () => {
           <p className="text-textMuted text-xs mb-1">Margen General</p>
           <p className="text-lg font-bold text-amber-400 flex items-center">
             <Percent size={16} className="mr-1" />
-            {summary.margenGeneral?.toFixed(1)}%
+            {typeof summary.margenGeneral === 'number' ? `${summary.margenGeneral.toFixed(1)}%` : DEMO_MASK}
           </p>
         </div>
         <div className="bg-surface p-4 rounded-xl border border-stone-800">
@@ -316,8 +328,8 @@ const RVentas = () => {
                     </div>
                     <div className="text-center min-w-[60px]">
                       <p className="text-[10px] text-textMuted uppercase font-bold">Margen</p>
-                      <span className={'text-sm font-extrabold ' + (p.margen >= 30 ? 'text-emerald-400' : p.margen >= 15 ? 'text-amber-400' : 'text-red-400')}>
-                        {p.margen.toFixed(1)}%
+                      <span className={'text-sm font-extrabold ' + (typeof p.margen !== 'number' ? 'text-stone-500' : p.margen >= 30 ? 'text-emerald-400' : p.margen >= 15 ? 'text-amber-400' : 'text-red-400')}>
+                        {typeof p.margen === 'number' ? `${p.margen.toFixed(1)}%` : DEMO_MASK}
                       </span>
                     </div>
                   </div>

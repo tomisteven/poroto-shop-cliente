@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import api from '../api/axios';
 import { ShoppingCart, Plus, Check, Ban, Search, X, Pencil, Eye } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { DEMO_MASK } from '../utils/demoMode';
 
 const formatCurrency = (val) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(val);
 
@@ -140,10 +141,12 @@ const OrdenesCompra = () => {
     const pendientes = orders.filter(o => o.estado === 'pendiente');
     const recibidas = orders.filter(o => o.estado === 'recibida');
     const canceladas = orders.filter(o => o.estado === 'cancelada');
+    const hayEnmascarados = orders.some(o => o.total === DEMO_MASK);
+    const sumar = (list) => (hayEnmascarados ? DEMO_MASK : list.reduce((s, o) => s + (Number(o.total) || 0), 0));
     return {
-      totalGeneral: orders.reduce((s, o) => s + (o.total || 0), 0),
-      totalPendientes: pendientes.reduce((s, o) => s + (o.total || 0), 0),
-      totalRecibidas: recibidas.reduce((s, o) => s + (o.total || 0), 0),
+      totalGeneral: sumar(orders),
+      totalPendientes: sumar(pendientes),
+      totalRecibidas: sumar(recibidas),
       countPendientes: pendientes.length,
       countRecibidas: recibidas.length,
       countCanceladas: canceladas.length

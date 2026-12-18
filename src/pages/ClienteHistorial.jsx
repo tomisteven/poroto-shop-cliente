@@ -72,10 +72,10 @@ const ClienteHistorial = () => {
   const cliente = data?.cliente;
   const resumen = data?.resumen;
 
-  const totalGastadoTotal = useMemo(
-    () => (resumen?.gastado || 0) + (resumen?.gastadoPedidosWeb || 0),
-    [resumen]
-  );
+  const gastoEnmascarado = resumen?.gastado === '*****' || resumen?.gastadoPedidosWeb === '*****';
+  const totalGastadoTotal = gastoEnmascarado
+    ? '*****'
+    : (Number(resumen?.gastado) || 0) + (Number(resumen?.gastadoPedidosWeb) || 0);
 
   return (
     <div className="space-y-6 pb-10">

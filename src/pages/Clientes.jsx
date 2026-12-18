@@ -3,6 +3,7 @@ import api from '../api/axios';
 import { useNavigate } from 'react-router-dom';
 import { Users, Plus, Edit3, Trash2, Search, X, History, Receipt } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { DEMO_MASK } from '../utils/demoMode';
 
 const emptyCustomer = { nombre: '', telefono: '', email: '', direccion: '' };
 const formatCurrency = (v) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(v || 0);
@@ -73,7 +74,8 @@ const Clientes = () => {
       )
     : customers;
 
-  const totalFacturado = customers.reduce((acc, c) => acc + (c.totalGastado || 0), 0);
+  const facturadoEnmascarado = customers.some(c => c.totalGastado === DEMO_MASK);
+  const totalFacturado = customers.reduce((acc, c) => acc + (typeof c.totalGastado === 'number' ? c.totalGastado : 0), 0);
 
   if (loading) {
     return <div className="flex h-64 items-center justify-center"><div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin" /></div>;
@@ -88,7 +90,7 @@ const Clientes = () => {
             Clientes
           </h1>
           <p className="text-textMuted text-sm mt-1">
-            {customers.filter(c => c.activo).length} clientes activos · {formatCurrency(totalFacturado)} facturado histórico
+            {customers.filter(c => c.activo).length} clientes activos · {facturadoEnmascarado ? DEMO_MASK : formatCurrency(totalFacturado)} facturado histórico
           </p>
         </div>
         <button onClick={() => openModal()} className="bg-primary hover:bg-primaryDark text-white px-4 py-2 rounded-lg transition-colors flex items-center gap-2 shadow-lg text-sm">

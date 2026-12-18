@@ -3,10 +3,12 @@ import api from '../api/axios';
 import { LineChart, Line, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, Legend } from 'recharts';
 import { Filter, DollarSign, TrendingUp, Receipt, Percent, Download, BarChart3 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { DEMO_MASK, isDemoMode } from '../utils/demoMode';
 
 const formatCurrency = (val) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(val);
 
 const Reports = () => {
+  const esDemo = isDemoMode();
   const [activeView, setActiveView] = useState('reports');
   const [period, setPeriod] = useState('daily');
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
@@ -63,6 +65,7 @@ const Reports = () => {
   };
 
   const exportToCSV = () => {
+     if (esDemo) return toast.error('La exportación no está disponible en el usuario de demostración');
      if (!data || !data.timeline || data.timeline.length === 0) return toast.error('No hay datos para exportar');
      
      let csvContent = "data:text/csv;charset=utf-8,";
@@ -200,7 +203,12 @@ const Reports = () => {
             <div className="lg:col-span-2 bg-surface p-6 rounded-xl border border-stone-800 shadow-sm flex flex-col">
               <h3 className="text-lg font-semibold text-textLight mb-6">Evolución de Ventas y Ganancias</h3>
               <div className="h-72 w-full flex-1">
-                {data.timeline.length > 0 ? (
+                {esDemo ? (
+                  <div className="h-full rounded-xl border border-dashed border-line/70 bg-white/[0.01] flex flex-col items-center justify-center gap-2 text-stone-500">
+                    <span className="text-2xl font-extrabold tracking-[0.3em]">{DEMO_MASK}</span>
+                    <span className="text-[10px] uppercase tracking-[0.14em]">Datos ocultos en modo demo</span>
+                  </div>
+                ) : data.timeline.length > 0 ? (
                   <ResponsiveContainer width="100%" height="100%" minHeight={200}>
                     <LineChart data={data.timeline.map(t => ({...t, displayDate: period === 'daily' ? `${t._id}:00` : t._id}))}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#2a2521" vertical={false} />
@@ -225,41 +233,46 @@ const Reports = () => {
             <div className="bg-surface p-6 rounded-xl border border-stone-800 shadow-sm flex flex-col">
                <h3 className="text-lg font-semibold text-textLight mb-4 flex items-center">Métodos de Pago</h3>
                <div className="h-64 w-full relative">
-                  {data.ventasPorMetodoPago.length > 0 ? (
-                     <ResponsiveContainer width="100%" height="100%" minHeight={200}>
-                        <PieChart>
-                           <Pie
-                              data={data.ventasPorMetodoPago}
-                              innerRadius={60}
-                              outerRadius={80}
-                              paddingAngle={5}
-                              dataKey="total"
-                              nameKey="_id"
-                           >
-                              {data.ventasPorMetodoPago.map((entry, index) => (
-                                 <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                              ))}
-                           </Pie>
-                           <RechartsTooltip 
-                              contentStyle={{ backgroundColor: '#1c1916', borderColor: '#2a2521', borderRadius: '0.5rem', color: '#f6f1e7' }}
-                              formatter={(value) => formatCurrency(value)} 
-                           />
-                        </PieChart>
-                     </ResponsiveContainer>
+                  {esDemo ? (
+                    <div className="h-full rounded-xl border border-dashed border-line/70 bg-white/[0.01] flex flex-col items-center justify-center gap-2 text-stone-500">
+                      <span className="text-2xl font-extrabold tracking-[0.3em]">{DEMO_MASK}</span>
+                      <span className="text-[10px] uppercase tracking-[0.14em]">Datos ocultos en modo demo</span>
+                    </div>
+                  ) : data.ventasPorMetodoPago.length > 0 ? (
+                     <>
+                       <ResponsiveContainer width="100%" height="100%" minHeight={200}>
+                          <PieChart>
+                             <Pie
+                                data={data.ventasPorMetodoPago}
+                                innerRadius={60}
+                                outerRadius={80}
+                                paddingAngle={5}
+                                dataKey="total"
+                                nameKey="_id"
+                             >
+                                {data.ventasPorMetodoPago.map((entry, index) => (
+                                   <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                                ))}
+                             </Pie>
+                             <RechartsTooltip 
+                                contentStyle={{ backgroundColor: '#1c1916', borderColor: '#2a2521', borderRadius: '0.5rem', color: '#f6f1e7' }}
+                                formatter={(value) => formatCurrency(value)} 
+                             />
+                          </PieChart>
+                       </ResponsiveContainer>
+                       <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                          <span className="text-textMuted text-xs">Total</span>
+                          <span className="text-lg font-bold text-textLight">{formatCurrency(data.totales.montoTotal)}</span>
+                       </div>
+                     </>
                   ) : <div className="h-full flex items-center justify-center text-textMuted">No hay datos</div>}
-                  {data.ventasPorMetodoPago.length > 0 && (
-                     <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                        <span className="text-textMuted text-xs">Total</span>
-                        <span className="text-lg font-bold text-textLight">{formatCurrency(data.totales.montoTotal)}</span>
-                     </div>
-                  )}
                </div>
                <div className="mt-4 grid grid-cols-2 gap-2">
                   {data.ventasPorMetodoPago.map((p, idx) => (
                      <div key={p._id} className="flex items-center text-sm capitalize">
                         <div className="w-3 h-3 rounded-full mr-2" style={{ backgroundColor: COLORS[idx % COLORS.length] }}></div>
                         <span className="text-textLight">{p._id}</span>
-                        <span className="text-textMuted ml-auto text-xs">{((p.total / data.totales.montoTotal) * 100).toFixed(1)}%</span>
+                        <span className="text-textMuted ml-auto text-xs">{esDemo ? DEMO_MASK : ((p.total / data.totales.montoTotal) * 100).toFixed(1) + '%'}</span>
                      </div>
                   ))}
                </div>
@@ -319,7 +332,7 @@ const Reports = () => {
               </div>
               <div className="bg-surface p-6 rounded-xl border border-stone-800">
                 <p className="text-textMuted text-sm mb-1">Ganancia Neta</p>
-                <p className={`text-2xl font-bold ${cashFlow.totales.ganancia >= 0 ? 'text-emerald-400' : 'text-danger'}`}>
+                <p className={`text-2xl font-bold ${typeof cashFlow.totales.ganancia === 'number' ? (cashFlow.totales.ganancia >= 0 ? 'text-emerald-400' : 'text-danger') : 'text-stone-500'}`}>
                   {formatCurrency(cashFlow.totales.ganancia)}
                 </p>
               </div>
@@ -333,6 +346,12 @@ const Reports = () => {
             <div className="bg-surface p-6 rounded-xl border border-stone-800 shadow-sm">
               <h3 className="text-lg font-semibold text-textLight mb-6">Flujo de Caja Diario — {cashFlow.periodo.month}/{cashFlow.periodo.year}</h3>
               <div className="h-80 w-full">
+                {esDemo ? (
+                  <div className="h-full rounded-xl border border-dashed border-line/70 bg-white/[0.01] flex flex-col items-center justify-center gap-2 text-stone-500">
+                    <span className="text-2xl font-extrabold tracking-[0.3em]">{DEMO_MASK}</span>
+                    <span className="text-[10px] uppercase tracking-[0.14em]">Datos ocultos en modo demo</span>
+                  </div>
+                ) : (
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={cashFlow.dias}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#2a2521" vertical={false} />
@@ -352,6 +371,7 @@ const Reports = () => {
                     <Line type="monotone" name="Balance" dataKey="balance" stroke="#3b82f6" strokeWidth={2} dot={{ r: 3 }} strokeDasharray="5 5" />
                   </LineChart>
                 </ResponsiveContainer>
+                )}
               </div>
             </div>
 
@@ -375,7 +395,7 @@ const Reports = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-stone-800">
-                    {cashFlow.dias.filter(d => d.ventas > 0 || d.gastos > 0).map((d) => (
+                    {cashFlow.dias.filter(d => d.ventas > 0 || d.gastos > 0 || d.gastos === DEMO_MASK).map((d) => (
                       <tr key={d.fecha} className="hover:bg-stone-800/50">
                         <td className="px-4 py-3 font-mono text-xs">{d.fecha}</td>
                         <td className="px-4 py-3 text-center">
@@ -384,7 +404,7 @@ const Reports = () => {
                         <td className="px-4 py-3 text-right text-emerald-400 font-bold">{formatCurrency(d.ingresos)}</td>
                         <td className="px-4 py-3 text-right text-danger font-bold">{formatCurrency(d.gastos)}</td>
                         <td className="px-4 py-3 text-right font-bold">{formatCurrency(d.ganancia)}</td>
-                        <td className={`px-4 py-3 text-right font-extrabold ${d.balance >= 0 ? 'text-emerald-400' : 'text-danger'}`}>
+                        <td className={`px-4 py-3 text-right font-extrabold ${typeof d.balance === 'number' ? (d.balance >= 0 ? 'text-emerald-400' : 'text-danger') : 'text-stone-500'}`}>
                           {formatCurrency(d.balance)}
                         </td>
                         <td className="px-4 py-3 text-right text-textMuted text-xs">{formatCurrency(d.efectivo)}</td>
