@@ -27,7 +27,7 @@ import OrdenesCompra from './pages/OrdenesCompra';
 import Gastos from './pages/Gastos';
 import GastosFijos from './pages/GastosFijos';
 import Budgets from './pages/Budgets';
-import Catalogo from './pages/Catalogo';
+import RedirectCatalogo from './pages/RedirectCatalogo';
 import Promociones from './pages/Promociones';
 import Asistente from './pages/Asistente';
 import AIHistory from './pages/AIHistory';
@@ -62,7 +62,7 @@ function App() {
           />
           <Routes>
             <Route path="/login" element={<Login />} />
-            <Route path="/catalogo" element={<Catalogo />} />
+            <Route path="/catalogo" element={<RedirectCatalogo />} />
             <Route path="/analisis-ventas" element={<ProtectedRoute><AnalisisVentas /></ProtectedRoute>} />
 
             <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>

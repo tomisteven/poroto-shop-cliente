@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import api from '../api/axios';
 import { AuthContext } from '../context/AuthContext';
 import { DEMO_MASK } from '../utils/demoMode';
+import { STORE_URL } from '../utils/storeUrl';
 import { BarChart, Bar, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
 import {
   TrendingUp, ShoppingCart, DollarSign, Receipt, AlertTriangle, Package,
@@ -237,9 +238,8 @@ const Dashboard = () => {
   }, []);
 
   const handleShareCatalog = () => {
-    const url = window.location.origin + '/catalogo';
-    navigator.clipboard.writeText(url);
-    toast.success('Link del catálogo copiado');
+    navigator.clipboard.writeText(STORE_URL);
+    toast.success('Link de la tienda copiado');
   };
 
   const refreshSales = async () => {
@@ -456,9 +456,9 @@ const Dashboard = () => {
               )}
               Cierre de caja
             </button>
-            <Link to="/catalogo" target="_blank" className="h-10 rounded-xl bg-white/[0.04] border border-line/70 hover:bg-white/[0.07] hover:border-stone-600 text-textMuted hover:text-textLight text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors">
+            <a href={STORE_URL} target="_blank" rel="noopener noreferrer" className="h-10 rounded-xl bg-white/[0.04] border border-line/70 hover:bg-white/[0.07] hover:border-stone-600 text-textMuted hover:text-textLight text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors">
               <Globe size={13} /> Catálogo
-            </Link>
+            </a>
             <Link to="/products" className="h-10 rounded-xl bg-white/[0.04] border border-line/70 hover:bg-white/[0.07] hover:border-stone-600 text-textMuted hover:text-textLight text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors">
               <Package size={13} /> Productos
             </Link>
