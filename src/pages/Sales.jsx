@@ -2,12 +2,20 @@ import React, { useState, useEffect, useContext, useCallback } from 'react';
 import api from '../api/axios';
 import { AuthContext } from '../context/AuthContext';
 import { useDebounce } from '../hooks/useDebounce';
-import { History, Search, FileText, Ban, Printer, X, Download, User, UserPlus, Award, Pencil } from 'lucide-react';
+import { History, Search, FileText, Ban, Printer, X, Download, User, UserPlus, Award, Pencil, Receipt, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import SalesEditor from '../components/SalesEditor';
+import InvoiceModal from '../components/InvoiceModal';
 
 const arsFormat = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' });
 const formatCurrency = (val) => arsFormat.format(val);
+
+const CONDICIONES_IVA_CUIT = [
+  { id: 1, label: 'IVA Responsable Inscripto' },
+  { id: 4, label: 'IVA Sujeto Exento' },
+  { id: 6, label: 'Responsable Monotributo' },
+  { id: 7, label: 'Sujeto No Categorizado' },
+];
 
 // Ganancia por venta = total cobrado - costo de los ítems (precios históricos de la venta)
 const calcularGanancia = (sale) => {
@@ -29,10 +37,13 @@ const GananciaBadge = ({ sale }) => {
   );
 };
 
-const SalesTableRow = React.memo(function SalesTableRow({ sale, isAdmin, onAssign, onPrint, onAnular, onEdit, onOpen }) {
+const SalesTableRow = React.memo(function SalesTableRow({ sale, isAdmin, onAssign, onPrint, onAnular, onEdit, onOpen, onFacturar, onViewInvoice }) {
   return (
     <tr className="hover:bg-stone-800/50 transition-colors cursor-pointer" onClick={(e) => { if (e.target.tagName !== 'BUTTON' && !e.target.closest('button')) onOpen(sale); }}>
-      <td className="px-6 py-4 font-mono font-bold text-primary">{sale.numeroTicket}</td>
+      <td className="px-6 py-4 font-mono font-bold text-primary">
+        {sale.numeroTicket}
+        {sale.factura && <span className="block text-[9px] font-sans font-bold uppercase tracking-wider text-emerald-400 mt-0.5">Facturada</span>}
+      </td>
       <td className="px-6 py-4">
         <div>{new Date(sale.fecha).toLocaleDateString()}</div>
         <div className="text-xs text-textMuted">{new Date(sale.fecha).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</div>
@@ -67,6 +78,13 @@ const SalesTableRow = React.memo(function SalesTableRow({ sale, isAdmin, onAssig
           {isAdmin && sale.estado === 'completada' && (
             <button onClick={(e) => { e.stopPropagation(); onEdit(sale); }} className="text-primary hover:text-primary/80 transition-colors" title="Editar venta"><Pencil size={18} /></button>
           )}
+          {isAdmin && sale.estado === 'completada' && (
+            sale.factura ? (
+              <button onClick={(e) => { e.stopPropagation(); onViewInvoice(sale); }} className="text-emerald-400 hover:text-emerald-300 transition-colors" title="Ver factura"><Receipt size={18} /></button>
+            ) : (
+              <button onClick={(e) => { e.stopPropagation(); onFacturar(sale); }} className="text-amber-400 hover:text-amber-300 transition-colors" title="Facturar venta"><Receipt size={18} /></button>
+            )
+          )}
           <button onClick={(e) => { e.stopPropagation(); onPrint(sale); }} className="text-stone-400 hover:text-white transition-colors"><Printer size={18} /></button>
           {(isAdmin && sale.estado === 'completada') && (
             <button onClick={(e) => { e.stopPropagation(); onAnular(sale._id); }} className="text-danger hover:text-red-400" title="Anular Venta"><Ban size={18} /></button>
@@ -77,7 +95,7 @@ const SalesTableRow = React.memo(function SalesTableRow({ sale, isAdmin, onAssig
   );
 });
 
-const SalesCardRow = React.memo(function SalesCardRow({ sale, isAdmin, onAssign, onPrint, onAnular, onEdit, onOpen }) {
+const SalesCardRow = React.memo(function SalesCardRow({ sale, isAdmin, onAssign, onPrint, onAnular, onEdit, onOpen, onFacturar, onViewInvoice }) {
   return (
     <div className="p-4 hover:bg-stone-800/30 transition-colors cursor-pointer" onClick={(e) => { if (e.target.tagName !== 'BUTTON' && !e.target.closest('button')) onOpen(sale); }}>
       <div className="flex items-start justify-between gap-3">
@@ -109,7 +127,7 @@ const SalesCardRow = React.memo(function SalesCardRow({ sale, isAdmin, onAssign,
           <p className="text-[11px] text-textMuted">Ganancia: <GananciaBadge sale={sale} /></p>
         </div>
       </div>
-      <div className="mt-3 flex items-center gap-2">
+      <div className="mt-3 flex flex-wrap items-center gap-2">
         {sale.estado === 'completada' && (
           <button onClick={(e) => { e.stopPropagation(); onAssign(sale); }} className="flex-1 py-2 rounded-lg bg-stone-800 text-primary hover:bg-stone-700 transition-colors flex items-center justify-center gap-1.5 text-xs font-semibold" title={sale.cliente ? 'Cambiar cliente' : 'Asignar cliente'}>
             <UserPlus size={14} /> Cliente
@@ -119,6 +137,17 @@ const SalesCardRow = React.memo(function SalesCardRow({ sale, isAdmin, onAssign,
           <button onClick={(e) => { e.stopPropagation(); onEdit(sale); }} className="flex-1 py-2 rounded-lg bg-stone-800 text-primary hover:bg-stone-700 transition-colors flex items-center justify-center gap-1.5 text-xs font-semibold">
             <Pencil size={14} /> Editar
           </button>
+        )}
+        {isAdmin && sale.estado === 'completada' && (
+          sale.factura ? (
+            <button onClick={(e) => { e.stopPropagation(); onViewInvoice(sale); }} className="flex-1 py-2 rounded-lg bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 transition-colors flex items-center justify-center gap-1.5 text-xs font-semibold">
+              <Receipt size={14} /> Ver factura
+            </button>
+          ) : (
+            <button onClick={(e) => { e.stopPropagation(); onFacturar(sale); }} className="flex-1 py-2 rounded-lg bg-amber-500/10 text-amber-400 hover:bg-amber-500/20 transition-colors flex items-center justify-center gap-1.5 text-xs font-semibold">
+              <Receipt size={14} /> Facturar
+            </button>
+          )
         )}
         <button onClick={(e) => { e.stopPropagation(); onPrint(sale); }} className="flex-1 py-2 rounded-lg bg-stone-800 text-stone-300 hover:bg-stone-700 transition-colors flex items-center justify-center gap-1.5 text-xs font-semibold">
           <Printer size={14} /> Imprimir
@@ -156,6 +185,14 @@ const Sales = () => {
   const [customerSearch, setCustomerSearch] = useState('');
   const debouncedCustomerSearch = useDebounce(customerSearch, 300);
   const [customersLoading, setCustomersLoading] = useState(false);
+  const [arcaConfig, setArcaConfig] = useState(null);
+  const [facturarSale, setFacturarSale] = useState(null);
+  const [facturaDocTipo, setFacturaDocTipo] = useState('consumidor_final');
+  const [facturaDocNro, setFacturaDocNro] = useState('');
+  const [facturaNombre, setFacturaNombre] = useState('');
+  const [facturaCondicionId, setFacturaCondicionId] = useState(1);
+  const [emitiendoFactura, setEmitiendoFactura] = useState(false);
+  const [invoiceModal, setInvoiceModal] = useState(null);
 
   useEffect(() => {
     if (!customerModal) return;
@@ -168,6 +205,14 @@ const Sales = () => {
       .catch(() => {})
       .finally(() => setCustomersLoading(false));
   }, [customerModal, debouncedCustomerSearch]);
+
+  useEffect(() => {
+    if (user?.rol !== 'admin') return;
+    api.get('/invoices/config')
+      .then(({ data }) => setArcaConfig(data))
+      .catch(() => {});
+  }, [user?.rol]);
+
 
   const fetchSales = useCallback(async () => {
     setLoading(true);
@@ -219,6 +264,71 @@ const Sales = () => {
       setCustomerModal(null);
     } catch (error) {
       toast.error(error.response?.data?.message || 'Error al asignar cliente');
+    }
+  }, []);
+
+  const openFacturar = useCallback((sale) => {
+    const c = sale.cliente || {};
+    const dt = String(c.documentoTipo || '').toLowerCase();
+    const dn = String(c.documentoNumero || '').replace(/\D/g, '');
+    if (dt === 'cuit' && dn.length === 11) {
+      setFacturaDocTipo('cuit');
+      setFacturaDocNro(dn);
+      setFacturaNombre(c.nombre || '');
+      const cond = Number(c.condicionIvaReceptorId);
+      setFacturaCondicionId([1, 4, 6, 7].includes(cond) ? cond : 1);
+    } else if (dt === 'dni' && dn.length >= 6) {
+      setFacturaDocTipo('dni');
+      setFacturaDocNro(dn);
+      setFacturaNombre(c.nombre || '');
+      setFacturaCondicionId(5);
+    } else {
+      setFacturaDocTipo('consumidor_final');
+      setFacturaDocNro('');
+      setFacturaNombre(c.nombre || '');
+      setFacturaCondicionId(1);
+    }
+    setFacturarSale(sale);
+  }, []);
+
+  const handleEmitirFacturaVenta = async () => {
+    if (!facturarSale || emitiendoFactura) return;
+    let payload;
+    if (facturaDocTipo === 'dni') {
+      const digits = facturaDocNro.replace(/\D/g, '');
+      if (digits.length < 6 || digits.length > 9) return toast.error('Ingresá un DNI válido (sin puntos)');
+      if (!facturaNombre.trim()) return toast.error('Ingresá el nombre del cliente');
+      payload = { docTipo: 'dni', docNro: digits, clienteNombre: facturaNombre.trim(), condicionIvaReceptorId: 5 };
+    } else if (facturaDocTipo === 'cuit') {
+      const digits = facturaDocNro.replace(/\D/g, '');
+      if (digits.length !== 11) return toast.error('Ingresá un CUIT válido de 11 dígitos');
+      if (!facturaNombre.trim()) return toast.error('Ingresá la razón social del cliente');
+      payload = { docTipo: 'cuit', docNro: digits, clienteNombre: facturaNombre.trim(), condicionIvaReceptorId: facturaCondicionId };
+    } else {
+      payload = { docTipo: 'consumidor_final' };
+    }
+    setEmitiendoFactura(true);
+    try {
+      const { data } = await api.post(`/sales/${facturarSale._id}/facturar`, payload);
+      toast.success(`Factura C ${data.invoice.numeroFormateado} emitida`);
+      setFacturarSale(null);
+      setInvoiceModal(data.invoice);
+      fetchSales();
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'No se pudo emitir la factura');
+    } finally {
+      setEmitiendoFactura(false);
+    }
+  };
+
+  const handleViewInvoice = useCallback(async (sale) => {
+    try {
+      const facturaId = typeof sale.factura === 'string' ? sale.factura : sale.factura?._id;
+      if (!facturaId) return;
+      const { data } = await api.get(`/invoices/${facturaId}`);
+      setInvoiceModal(data);
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'No se pudo cargar la factura');
     }
   }, []);
 
@@ -315,6 +425,8 @@ const Sales = () => {
                     onAssign={setCustomerModal}
                     onEdit={setEditSale}
                     onPrint={handlePrint}
+                    onFacturar={openFacturar}
+                    onViewInvoice={handleViewInvoice}
                     onAnular={handleAnular}
                     onOpen={setSelectedSale}
                   />
@@ -339,6 +451,8 @@ const Sales = () => {
                 onAssign={setCustomerModal}
                 onEdit={setEditSale}
                 onPrint={handlePrint}
+                onFacturar={openFacturar}
+                onViewInvoice={handleViewInvoice}
                 onAnular={handleAnular}
                 onOpen={setSelectedSale}
               />
@@ -476,6 +590,126 @@ const Sales = () => {
              </div>
 </div>
         )}
+
+      {/* Modal Facturar Venta */}
+      {facturarSale && (
+        <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/70 backdrop-blur-sm p-0 md:p-4" onClick={() => { if (!emitiendoFactura) setFacturarSale(null); }}>
+          <div className="bg-surface w-full md:max-w-md rounded-t-2xl md:rounded-2xl border border-line shadow-card flex flex-col max-h-[92dvh]" onClick={(e) => e.stopPropagation()}>
+            <div className="p-4 md:p-5 border-b border-line/70 flex items-center justify-between shrink-0">
+              <h3 className="text-lg font-bold text-textLight flex items-center gap-2">
+                <Receipt size={18} className="text-primary" /> Facturar venta {facturarSale.numeroTicket}
+              </h3>
+              <button onClick={() => { if (!emitiendoFactura) setFacturarSale(null); }} className="text-textMuted hover:text-textLight"><X size={20} /></button>
+            </div>
+
+            <div className="p-4 md:p-5 space-y-3 overflow-y-auto custom-scrollbar flex-1 min-h-0">
+              <div className="flex justify-between items-center bg-gradient-to-br from-primary/12 via-primary/[0.04] to-transparent rounded-xl border border-primary/20 px-4 py-3">
+                <div className="min-w-0">
+                  <p className="text-[9px] uppercase tracking-[0.14em] text-primary/80 font-bold">Venta {facturarSale.numeroTicket}</p>
+                  <p className="text-[11px] text-textMuted mt-0.5 truncate">
+                    {new Date(facturarSale.fecha).toLocaleDateString('es-AR')} · {facturarSale.metodoPago}
+                    {facturarSale.cliente?.nombre ? ` · ${facturarSale.cliente.nombre}` : ''}
+                  </p>
+                </div>
+                <span className="text-xl font-extrabold text-primary tabular-nums shrink-0">{formatCurrency(facturarSale.totalFinal)}</span>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-textMuted uppercase block mb-1.5">Receptor de la factura</label>
+                <div className="grid grid-cols-3 gap-1 rounded-lg bg-white/[0.03] border border-line/60 p-1">
+                  {[
+                    { id: 'consumidor_final', label: 'Consum. Final' },
+                    { id: 'dni', label: 'DNI' },
+                    { id: 'cuit', label: 'CUIT' },
+                  ].map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setFacturaDocTipo(opt.id)}
+                      className={`py-1.5 rounded-md text-[11px] font-bold transition-all ${facturaDocTipo === opt.id ? 'bg-primary text-white' : 'text-textMuted hover:text-textLight'}`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {facturaDocTipo !== 'consumidor_final' && (
+                <div className="space-y-2.5 rounded-xl border border-line/60 bg-white/[0.02] p-3">
+                  <div>
+                    <label className="block text-[10px] uppercase tracking-[0.12em] text-stone-500 font-bold mb-1">
+                      {facturaDocTipo === 'cuit' ? 'Razón social / Nombre' : 'Nombre del cliente'}
+                    </label>
+                    <input
+                      type="text"
+                      value={facturaNombre}
+                      onChange={(e) => setFacturaNombre(e.target.value)}
+                      placeholder="Nombre del cliente"
+                      className="w-full bg-background border border-line rounded-lg px-3 py-2 text-[12px] text-textLight focus:outline-none focus:border-primary/60"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] uppercase tracking-[0.12em] text-stone-500 font-bold mb-1">
+                      {facturaDocTipo === 'cuit' ? 'CUIT' : 'DNI'}
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={facturaDocNro}
+                      onChange={(e) => setFacturaDocNro(e.target.value)}
+                      placeholder={facturaDocTipo === 'cuit' ? '20XXXXXXXXX' : '12345678'}
+                      className="w-full bg-background border border-line rounded-lg px-3 py-2 text-[12px] text-textLight focus:outline-none focus:border-primary/60 tabular-nums"
+                    />
+                  </div>
+                  {facturaDocTipo === 'cuit' && (
+                    <div>
+                      <label className="block text-[10px] uppercase tracking-[0.12em] text-stone-500 font-bold mb-1">Condición frente al IVA</label>
+                      <select
+                        value={facturaCondicionId}
+                        onChange={(e) => setFacturaCondicionId(Number(e.target.value))}
+                        className="w-full bg-background border border-line rounded-lg px-3 py-2 text-[12px] text-textLight focus:outline-none focus:border-primary/60"
+                      >
+                        {(arcaConfig?.condicionesIva || CONDICIONES_IVA_CUIT)
+                          .filter((c) => [1, 4, 6, 7].includes(c.id))
+                          .map((c) => (
+                            <option key={c.id} value={c.id}>{c.label}</option>
+                          ))}
+                      </select>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <p className="text-[10px] text-stone-500 bg-white/[0.02] border border-line/60 rounded-xl px-3 py-2.5 leading-relaxed">
+                Se emite <b className="text-textMuted">Factura C</b> por {formatCurrency(facturarSale.totalFinal)} con fecha de hoy. Queda vinculada a la venta {facturarSale.numeroTicket}.
+              </p>
+            </div>
+
+            <div className="p-4 md:p-5 border-t border-line/70 flex gap-2 shrink-0">
+              <button
+                onClick={() => setFacturarSale(null)}
+                disabled={emitiendoFactura}
+                className="flex-1 py-3 rounded-xl border border-line text-textMuted hover:text-textLight transition-colors text-sm font-medium disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={handleEmitirFacturaVenta}
+                disabled={emitiendoFactura}
+                className="flex-[2] bg-gradient-to-r from-primary to-primaryDark hover:brightness-110 disabled:opacity-50 text-white font-bold py-3 rounded-xl flex justify-center items-center gap-2 text-xs uppercase tracking-wide transition-all shadow-[0_14px_30px_-18px_rgba(249,115,22,0.9)]"
+              >
+                {emitiendoFactura && <Loader2 size={15} className="animate-spin" />}
+                {emitiendoFactura ? 'Emitiendo en ARCA...' : 'Emitir Factura C'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Comprobante emitido */}
+      {invoiceModal && (
+        <InvoiceModal invoice={invoiceModal} config={arcaConfig} onClose={() => setInvoiceModal(null)} />
+      )}
 
       {/* Modal Editar Venta */}
       {editSale && (
