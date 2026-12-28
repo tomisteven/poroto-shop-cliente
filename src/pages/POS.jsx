@@ -4,11 +4,19 @@ import { useDebounce } from '../hooks/useDebounce';
 import { CartContext } from '../context/CartContext';
 import { AuthContext } from '../context/AuthContext';
 import {
-   Search, Plus, Minus, Trash2, Tag, ShoppingCart, XCircle, FileText, Sparkles, User, UserPlus, Award, X, Pencil, PackagePlus, Package, Scale, Banknote, Check
+   Search, Plus, Minus, Trash2, Tag, ShoppingCart, XCircle, FileText, Sparkles, User, UserPlus, Award, X, Pencil, PackagePlus, Package, Scale, Banknote, Check, Receipt, Loader2, AlertTriangle
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { calcularDeduccionesPago, getPaymentMethodLabel } from '../utils/paymentFees';
 import { DEMO_MASK } from '../utils/demoMode';
+import InvoiceModal from '../components/InvoiceModal';
+
+const CONDICIONES_IVA_CUIT = [
+   { id: 1, label: 'IVA Responsable Inscripto' },
+   { id: 4, label: 'IVA Sujeto Exento' },
+   { id: 6, label: 'Responsable Monotributo' },
+   { id: 7, label: 'Sujeto No Categorizado' },
+];
 
 const arsFormat = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' });
 const formatCurrency = (val) => arsFormat.format(val);
@@ -167,6 +175,15 @@ const POS = () => {
    const [showCartSheet, setShowCartSheet] = useState(false);
    const [showCheckout, setShowCheckout] = useState(false);
    const [demoSaleMessage, setDemoSaleMessage] = useState('');
+   const [facturarVenta, setFacturarVenta] = useState(false);
+   const [facturaDocTipo, setFacturaDocTipo] = useState('consumidor_final');
+   const [facturaDocNro, setFacturaDocNro] = useState('');
+   const [facturaNombre, setFacturaNombre] = useState('');
+   const [facturaCondicionId, setFacturaCondicionId] = useState(1);
+   const [arcaConfig, setArcaConfig] = useState(null);
+   const [submittingSale, setSubmittingSale] = useState(false);
+   const [invoiceEmitida, setInvoiceEmitida] = useState(null);
+   const [facturaErrorMsg, setFacturaErrorMsg] = useState('');
 
    // Edición de precio puntual de una línea del carrito (sin tocar el precio del producto)
    const [editingPriceItem, setEditingPriceItem] = useState(null);
@@ -220,6 +237,36 @@ const POS = () => {
          .catch(() => {})
          .finally(() => setCustomersLoading(false));
    }, [showCustomerModal, debouncedCustomerSearch]);
+
+   useEffect(() => {
+      if (!esAdmin) return;
+      api.get('/invoices/config')
+         .then(({ data }) => setArcaConfig(data))
+         .catch(() => {});
+   }, [esAdmin]);
+
+   useEffect(() => {
+      if (!facturarVenta) return;
+      const docTipoCli = String(selectedCustomer?.documentoTipo || '').toLowerCase();
+      const docNroCli = String(selectedCustomer?.documentoNumero || '').replace(/\D/g, '');
+      if (docTipoCli === 'cuit' && docNroCli.length === 11) {
+         setFacturaDocTipo('cuit');
+         setFacturaDocNro(docNroCli);
+         setFacturaNombre(selectedCustomer?.nombre || '');
+         const cond = Number(selectedCustomer?.condicionIvaReceptorId);
+         setFacturaCondicionId([1, 4, 6, 7].includes(cond) ? cond : 1);
+      } else if (docTipoCli === 'dni' && docNroCli.length >= 6) {
+         setFacturaDocTipo('dni');
+         setFacturaDocNro(docNroCli);
+         setFacturaNombre(selectedCustomer?.nombre || '');
+         setFacturaCondicionId(5);
+      } else {
+         setFacturaDocTipo('consumidor_final');
+         setFacturaDocNro('');
+         setFacturaNombre(selectedCustomer?.nombre || '');
+         setFacturaCondicionId(1);
+      }
+   }, [facturarVenta, selectedCustomer]);
 
    const fetchCategories = async () => {
       try {
@@ -385,10 +432,29 @@ const POS = () => {
 
    const handleCheckout = async () => {
       if (cartItems.length === 0) return toast.error('El carrito está vacío');
+      if (submittingSale) return;
       if (metodoPago === 'efectivo' && montoRecibido && parseFloat(montoRecibido) < cartTotal) {
          return toast.error('El monto recibido es menor al total');
       }
 
+      let facturaPayload = null;
+      if (facturarVenta) {
+         if (facturaDocTipo === 'dni') {
+            const digits = facturaDocNro.replace(/\D/g, '');
+            if (digits.length < 6 || digits.length > 9) return toast.error('Ingresá un DNI válido (sin puntos) para facturar');
+            if (!facturaNombre.trim()) return toast.error('Ingresá el nombre del cliente para facturar');
+            facturaPayload = { docTipo: 'dni', docNro: digits, clienteNombre: facturaNombre.trim(), condicionIvaReceptorId: 5 };
+         } else if (facturaDocTipo === 'cuit') {
+            const digits = facturaDocNro.replace(/\D/g, '');
+            if (digits.length !== 11) return toast.error('Ingresá un CUIT válido de 11 dígitos para facturar');
+            if (!facturaNombre.trim()) return toast.error('Ingresá la razón social del cliente para facturar');
+            facturaPayload = { docTipo: 'cuit', docNro: digits, clienteNombre: facturaNombre.trim(), condicionIvaReceptorId: facturaCondicionId };
+         } else {
+            facturaPayload = { docTipo: 'consumidor_final' };
+         }
+      }
+
+      setSubmittingSale(true);
       try {
          const payload = {
             items: cartItems.map(i => ({
@@ -406,20 +472,34 @@ const POS = () => {
             notas: notas.trim() || undefined,
             montoPagado: metodoPago === 'efectivo' && montoRecibido ? parseFloat(montoRecibido) : cartTotal,
             cliente: selectedCustomer?._id,
-            fecha: fechaVenta ? new Date(fechaVenta).toISOString() : undefined
+            fecha: fechaVenta ? new Date(fechaVenta).toISOString() : undefined,
+            ...(facturarVenta ? { facturar: true, factura: facturaPayload } : {}),
          };
 
-         await api.post('/sales', payload);
+         const { data } = await api.post('/sales', payload);
          clearCart();
          setMetodoPago('efectivo');
          setMontoRecibido('');
          setNotas('');
          setFechaVenta(toLocalDateTimeInput(new Date()));
+         setFacturarVenta(false);
+         setFacturaDocTipo('consumidor_final');
+         setFacturaDocNro('');
+         setFacturaNombre('');
+         setFacturaCondicionId(1);
          setShowCartSheet(false);
          setShowCheckout(false);
          fetchProducts();
          const esOtroDia = (fechaVenta || '').slice(0, 10) !== fechaLocalHoy();
-         toast.success(esOtroDia ? 'Venta registrada en la fecha seleccionada' : 'Venta registrada con éxito');
+         if (data?.facturaEmitida) {
+            toast.success(`Venta registrada · Factura C ${data.facturaEmitida.numeroFormateado} emitida`);
+            setInvoiceEmitida(data.facturaEmitida);
+         } else if (data?.facturaError) {
+            toast.error('Venta registrada, pero no se pudo emitir la factura');
+            setFacturaErrorMsg(data.facturaError);
+         } else {
+            toast.success(esOtroDia ? 'Venta registrada en la fecha seleccionada' : 'Venta registrada con éxito');
+         }
       } catch (error) {
          const data = error.response?.data;
          if (data?.code === 'DEMO_SALE_BLOCKED') {
@@ -428,6 +508,8 @@ const POS = () => {
             return;
          }
          toast.error(data?.message || 'Error al procesar la venta');
+      } finally {
+         setSubmittingSale(false);
       }
    };
 
@@ -880,6 +962,95 @@ const fmtMoneda = formatCurrency;
                         )}
                      </div>
 
+                     {/* Facturar esta venta (Factura C) */}
+                     {esAdmin && (
+                        <div className="rounded-xl border border-line bg-background/60 overflow-hidden">
+                           <label className="flex items-center justify-between gap-3 px-3 py-2.5 cursor-pointer select-none">
+                              <span className="flex items-center gap-2 text-sm text-textLight font-medium">
+                                 <Receipt size={15} className="text-primary" />
+                                 Facturar esta venta
+                                 <span className="text-[10px] font-bold text-primary bg-primary/10 border border-primary/20 rounded px-1.5 py-0.5">Factura C</span>
+                              </span>
+                              <input
+                                 type="checkbox"
+                                 checked={facturarVenta}
+                                 onChange={(e) => setFacturarVenta(e.target.checked)}
+                                 className="w-4 h-4 accent-[#f97316]"
+                              />
+                           </label>
+                           {facturarVenta && (
+                              <div className="px-3 pb-3 pt-3 space-y-2.5 border-t border-line/60">
+                                 <div className="grid grid-cols-3 gap-1 rounded-lg bg-white/[0.03] border border-line/60 p-1">
+                                    {[
+                                       { id: 'consumidor_final', label: 'Consum. Final' },
+                                       { id: 'dni', label: 'DNI' },
+                                       { id: 'cuit', label: 'CUIT' },
+                                    ].map((opt) => (
+                                       <button
+                                          key={opt.id}
+                                          type="button"
+                                          onClick={() => setFacturaDocTipo(opt.id)}
+                                          className={`py-1.5 rounded-md text-[11px] font-bold transition-all ${facturaDocTipo === opt.id ? 'bg-primary text-white' : 'text-textMuted hover:text-textLight'}`}
+                                       >
+                                          {opt.label}
+                                       </button>
+                                    ))}
+                                 </div>
+
+                                 {facturaDocTipo !== 'consumidor_final' && (
+                                    <>
+                                       <div>
+                                          <label className="block text-[10px] uppercase tracking-[0.12em] text-stone-500 font-bold mb-1">
+                                             {facturaDocTipo === 'cuit' ? 'Razón social / Nombre' : 'Nombre del cliente'}
+                                          </label>
+                                          <input
+                                             type="text"
+                                             value={facturaNombre}
+                                             onChange={(e) => setFacturaNombre(e.target.value)}
+                                             placeholder="Nombre del cliente"
+                                             className="w-full bg-background border border-line rounded-lg px-3 py-2 text-[12px] text-textLight focus:outline-none focus:border-primary/60"
+                                          />
+                                       </div>
+                                       <div>
+                                          <label className="block text-[10px] uppercase tracking-[0.12em] text-stone-500 font-bold mb-1">
+                                             {facturaDocTipo === 'cuit' ? 'CUIT' : 'DNI'}
+                                          </label>
+                                          <input
+                                             type="text"
+                                             inputMode="numeric"
+                                             value={facturaDocNro}
+                                             onChange={(e) => setFacturaDocNro(e.target.value)}
+                                             placeholder={facturaDocTipo === 'cuit' ? '20XXXXXXXXX' : '12345678'}
+                                             className="w-full bg-background border border-line rounded-lg px-3 py-2 text-[12px] text-textLight focus:outline-none focus:border-primary/60 tabular-nums"
+                                          />
+                                       </div>
+                                       {facturaDocTipo === 'cuit' && (
+                                          <div>
+                                             <label className="block text-[10px] uppercase tracking-[0.12em] text-stone-500 font-bold mb-1">Condición frente al IVA</label>
+                                             <select
+                                                value={facturaCondicionId}
+                                                onChange={(e) => setFacturaCondicionId(Number(e.target.value))}
+                                                className="w-full bg-background border border-line rounded-lg px-3 py-2 text-[12px] text-textLight focus:outline-none focus:border-primary/60"
+                                             >
+                                                {(arcaConfig?.condicionesIva || CONDICIONES_IVA_CUIT)
+                                                   .filter((c) => [1, 4, 6, 7].includes(c.id))
+                                                   .map((c) => (
+                                                      <option key={c.id} value={c.id}>{c.label}</option>
+                                                   ))}
+                                             </select>
+                                          </div>
+                                       )}
+                                    </>
+                                 )}
+
+                                 <p className="text-[10px] text-stone-500 leading-relaxed">
+                                    Se emite <b className="text-textMuted">Factura C</b> por {fmtMoneda(cartTotal)} a nombre de {facturaDocTipo === 'consumidor_final' ? 'Consumidor Final' : 'el cliente indicado'}. La factura se emite con fecha de hoy.
+                                 </p>
+                              </div>
+                           )}
+                        </div>
+                     )}
+
                      {/* Fecha y hora */}
                      <div>
                         <label className="text-xs font-bold text-textMuted uppercase block mb-1.5">Fecha y hora de la venta</label>
@@ -917,10 +1088,11 @@ const fmtMoneda = formatCurrency;
                      </button>
                      <button
                         onClick={handleCheckout}
-                        disabled={cartItems.length === 0 || loading || (metodoPago === 'efectivo' && montoRecibido && parseFloat(montoRecibido) < cartTotal)}
+                        disabled={cartItems.length === 0 || loading || submittingSale || (metodoPago === 'efectivo' && montoRecibido && parseFloat(montoRecibido) < cartTotal)}
                         className="flex-[2] bg-gradient-to-r from-emerald-500 to-emerald-600 hover:brightness-110 disabled:opacity-40 text-white font-bold py-3 rounded-xl flex justify-center items-center gap-2 text-xs uppercase tracking-wide transition-all shadow-[0_14px_30px_-18px_rgba(16,185,129,0.9)]"
                      >
-                        Confirmar venta
+                        {submittingSale && <Loader2 size={15} className="animate-spin" />}
+                        {submittingSale ? (facturarVenta ? 'Emitiendo factura...' : 'Procesando...') : (facturarVenta ? 'Cobrar y facturar' : 'Confirmar venta')}
                      </button>
                   </div>
                </div>
@@ -1505,6 +1677,41 @@ const fmtMoneda = formatCurrency;
                      <button onClick={() => setEditingPriceItem(null)} className="flex-1 py-2.5 rounded-lg border border-line text-textMuted hover:text-textLight transition-colors text-sm font-medium">Cancelar</button>
                      <button onClick={savePriceEdit} className="flex-1 py-2.5 rounded-lg bg-primary hover:bg-primaryDark text-white font-bold text-sm transition-colors shadow-lg shadow-primary/20">Guardar</button>
                   </div>
+               </div>
+            </div>
+         )}
+
+         {/* Factura emitida desde el POS */}
+         {invoiceEmitida && (
+            <InvoiceModal
+               invoice={invoiceEmitida}
+               config={arcaConfig}
+               onClose={() => setInvoiceEmitida(null)}
+            />
+         )}
+
+         {/* Venta guardada pero ARCA rechazó la factura */}
+         {facturaErrorMsg && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in" onClick={() => setFacturaErrorMsg('')}>
+               <div className="bg-surface w-full max-w-sm rounded-3xl border border-line shadow-card p-5 animate-pop-in" onClick={(e) => e.stopPropagation()}>
+                  <div className="flex items-center gap-2 text-amber-400 font-bold text-sm">
+                     <AlertTriangle size={17} /> Venta registrada sin factura
+                  </div>
+                  <p className="text-xs text-textMuted leading-relaxed mt-2">
+                     La venta se guardó correctamente, pero ARCA rechazó la factura:
+                  </p>
+                  <p className="text-[11px] text-red-400 mt-2 bg-red-500/5 border border-red-500/20 rounded-lg px-3 py-2 break-words">
+                     {facturaErrorMsg}
+                  </p>
+                  <p className="text-[10px] text-stone-500 mt-2">
+                     Podés emitir la factura manualmente desde la sección Facturación.
+                  </p>
+                  <button
+                     onClick={() => setFacturaErrorMsg('')}
+                     className="mt-4 w-full py-2.5 rounded-xl bg-gradient-to-r from-primary to-primaryDark hover:brightness-110 text-white text-xs font-bold transition-all"
+                  >
+                     Entendido
+                  </button>
                </div>
             </div>
          )}
