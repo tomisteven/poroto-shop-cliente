@@ -39,6 +39,7 @@ import AnalisisVentas from './pages/AnalisisVentas';
 import PreguntarIA from './pages/PreguntarIA';
 import AnalizarProductos from './pages/AnalizarProductos';
 import Configuracion from './pages/Configuracion';
+import Facturacion from './pages/Facturacion';
 
 function App() {
   return (
@@ -104,6 +105,11 @@ function App() {
               <Route path="configuracion" element={
                 <ProtectedRoute requireAdmin={true}>
                   <Configuracion />
+                </ProtectedRoute>
+              } />
+              <Route path="facturacion" element={
+                <ProtectedRoute requireAdmin={true}>
+                  <Facturacion />
                 </ProtectedRoute>
               } />
             </Route>

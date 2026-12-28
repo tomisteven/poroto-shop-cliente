@@ -240,6 +240,7 @@ const buildMenuGroups = (isAdmin) => {
   ];
 
   if (isAdmin) {
+    groups[1].items.push({ name: 'Facturación', path: '/facturacion', icon: Receipt });
     groups[3].items.push({ name: 'Usuarios', path: '/users', icon: Users });
     groups.push({
       title: 'Sistema',
