@@ -4,7 +4,7 @@ import api from '../api/axios';
 import { AuthContext } from '../context/AuthContext';
 import { DEMO_MASK } from '../utils/demoMode';
 import { STORE_URL } from '../utils/storeUrl';
-import { BarChart, Bar, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
+import { BarChart, Bar, AreaChart, Area, ComposedChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
 import {
   TrendingUp, ShoppingCart, DollarSign, Receipt, AlertTriangle, Package,
   PackageX, ShoppingBag, Clock, ArrowRight, Sparkles, ChevronRight,
@@ -20,6 +20,21 @@ const META_FACTURACION_DIARIA_DEFECTO = 40000;
 const META_GANANCIA_DIARIA_DEFECTO = 30000;
 
 const formatCurrency = (val) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(val);
+
+const DeltaBadge = ({ value }) => {
+  if (value === null || value === undefined || !Number.isFinite(Number(value))) {
+    return <span className="text-[10px] text-stone-500">—</span>;
+  }
+  const n = Number(value);
+  const positive = n >= 0;
+  return (
+    <span className={`inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-md tabular-nums ${positive ? 'text-emerald-400 bg-emerald-500/10' : 'text-red-400 bg-red-500/10'}`}>
+      {positive ? <ArrowUpRight size={11} /> : <ArrowDownRight size={11} />}
+      {positive ? '+' : ''}{n.toFixed(1).replace('.', ',')}%
+    </span>
+  );
+};
+
 
 const formatNum = (val) => {
   if (val === DEMO_MASK) return DEMO_MASK;
@@ -159,6 +174,9 @@ const Dashboard = () => {
   const [cashClose, setCashClose] = useState(null);
   const [loadingCashClose, setLoadingCashClose] = useState(false);
   const [dashboardExtra, setDashboardExtra] = useState(null);
+  const [monthlyComparison, setMonthlyComparison] = useState(null);
+  const [monthlyRange, setMonthlyRange] = useState(12);
+  const [loadingMonthly, setLoadingMonthly] = useState(false);
   const [metaDiaria, setMetaDiaria] = useState(META_FACTURACION_DIARIA_DEFECTO);
   const [metaMensual, setMetaMensual] = useState(META_FACTURACION_MENSUAL_DEFECTO);
   const [metaGananciaDiaria, setMetaGananciaDiaria] = useState(META_GANANCIA_DIARIA_DEFECTO);
@@ -205,6 +223,18 @@ const Dashboard = () => {
     }
   };
 
+  const fetchMonthly = async (months = monthlyRange) => {
+    setLoadingMonthly(true);
+    try {
+      const { data } = await api.get(`/reports/monthly-comparison?months=${months}`);
+      setMonthlyComparison(data);
+    } catch (error) {
+      console.error('Error cargando comparativa mensual', error);
+    } finally {
+      setLoadingMonthly(false);
+    }
+  };
+
   useEffect(() => {
     api.get('/system-config')
       .then(res => {
@@ -217,6 +247,10 @@ const Dashboard = () => {
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    fetchMonthly(monthlyRange);
+  }, [monthlyRange]);
 
   useEffect(() => {
     const fetchAll = async () => {
@@ -310,6 +344,7 @@ const Dashboard = () => {
       setGastoCategoria('caja');
       await fetchMain();
       await fetchExtra();
+      await fetchMonthly(monthlyRange);
     } catch {
       toast.error('Error al registrar el gasto');
     } finally {
@@ -363,6 +398,10 @@ const Dashboard = () => {
   const ticketPromedio = summary && summary.mes && summary.mes.ventas > 0
     ? summary.mes.facturacion / summary.mes.ventas
     : 0;
+  const mcMeses = monthlyComparison?.meses || [];
+  const mcActual = mcMeses.length > 0 ? mcMeses[mcMeses.length - 1] : null;
+  const mcTotales = monthlyComparison?.totales || null;
+
 
   return (
     <div className="space-y-6">
@@ -889,6 +928,214 @@ const Dashboard = () => {
               );
             })}
           </div>
+        </div>
+      )}
+
+      {/* Comparativa mes a mes */}
+      {mcActual && (
+        <div className="rounded-2xl border border-line/70 bg-surface p-5 card-hover">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-[9px] uppercase tracking-[0.16em] text-stone-500 font-bold">Crecimiento</p>
+              <h3 className="text-base font-bold text-textLight mt-0.5">Comparativa mes a mes</h3>
+              <p className="text-[11px] text-stone-500 mt-0.5">Ventas, ganancias, gastos y facturación electrónica, mes a mes</p>
+            </div>
+            <div className="flex items-center gap-2">
+              {loadingMonthly && <RefreshCw size={13} className="text-primary animate-spin" />}
+              <div className="flex items-center gap-0.5 rounded-lg bg-white/[0.03] border border-line/60 p-0.5">
+                {[6, 12, 24].map((m) => (
+                  <button
+                    key={m}
+                    onClick={() => setMonthlyRange(m)}
+                    className={'px-2.5 py-1.5 rounded-md text-[10px] font-bold transition-all ' + (monthlyRange === m ? 'bg-primary/15 text-primary' : 'text-stone-500 hover:text-textLight')}
+                  >
+                    {m} meses
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {esDemo ? (
+            <div className="mt-5 h-56 rounded-xl border border-dashed border-line/70 bg-white/[0.01] flex flex-col items-center justify-center gap-2 text-stone-500">
+              <span className="text-3xl font-extrabold tracking-[0.3em]">{DEMO_MASK}</span>
+              <span className="text-[10px] uppercase tracking-[0.14em]">Reporte mensual oculto en modo demo</span>
+            </div>
+          ) : (
+            <>
+              {/* KPI del mes actual vs mes anterior */}
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+                <div className="rounded-2xl border border-line/70 bg-white/[0.02] p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[9px] uppercase tracking-[0.14em] text-stone-500 font-bold">Ventas del mes</p>
+                    <Wallet size={14} className="text-primary" />
+                  </div>
+                  <p className="text-[21px] leading-7 font-extrabold text-textLight tabular-nums mt-1.5">{formatCurrency(mcActual.facturacion)}</p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    <DeltaBadge value={mcActual.variacion?.facturacionPct} />
+                    <span className="text-[10px] text-stone-500">vs mes anterior ({formatCurrency(mcActual.mesAnterior?.facturacion || 0)})</span>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-line/70 bg-white/[0.02] p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[9px] uppercase tracking-[0.14em] text-stone-500 font-bold">Ganancia neta</p>
+                    <TrendingUp size={14} className="text-emerald-400" />
+                  </div>
+                  <p className={'text-[21px] leading-7 font-extrabold tabular-nums mt-1.5 ' + (mcActual.gananciaNeta >= 0 ? 'text-emerald-400' : 'text-red-400')}>{formatCurrency(mcActual.gananciaNeta)}</p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    <DeltaBadge value={mcActual.variacion?.gananciaNetaPct} />
+                    <span className="text-[10px] text-stone-500">Margen bruto {String(mcActual.margenBrutoPct).replace('.', ',')}% · Gastos {formatCurrency(mcActual.gastos)}</span>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-line/70 bg-white/[0.02] p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[9px] uppercase tracking-[0.14em] text-stone-500 font-bold">Ventas realizadas</p>
+                    <ShoppingCart size={14} className="text-sky-400" />
+                  </div>
+                  <p className="text-[21px] leading-7 font-extrabold text-textLight tabular-nums mt-1.5">{formatNum(mcActual.tickets)} <span className="text-[11px] font-semibold text-textMuted">tickets</span></p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    <DeltaBadge value={mcActual.variacion?.ticketsPct} />
+                    <span className="text-[10px] text-stone-500">Ticket promedio {formatCurrency(mcActual.ticketPromedio)}</span>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-line/70 bg-white/[0.02] p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[9px] uppercase tracking-[0.14em] text-stone-500 font-bold">Facturación electrónica</p>
+                    <ReceiptText size={14} className="text-sky-400" />
+                  </div>
+                  <p className="text-[21px] leading-7 font-extrabold text-textLight tabular-nums mt-1.5">{formatNum(mcActual.facturasCantidad)} <span className="text-[11px] font-semibold text-textMuted">facturas ARCA</span></p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    <DeltaBadge value={mcActual.variacion?.montoFacturadoPct} />
+                    <span className="text-[10px] text-stone-500">Facturado {formatCurrency(mcActual.montoFacturado)}{mcActual.porcentajeFacturado !== null ? ` · ${String(mcActual.porcentajeFacturado).replace('.', ',')}% de las ventas` : ''}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Gráfico evolutivo */}
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-primary" />
+                    <span className="text-[10px] text-stone-500">Ventas</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-sky-400" />
+                    <span className="text-[10px] text-stone-500">Facturado ARCA</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                    <span className="text-[10px] text-stone-500">Ganancia neta</span>
+                  </div>
+                </div>
+                <span className="text-[9px] text-stone-500">{mcActual.nombreLargo} está en curso</span>
+              </div>
+              <div className="mt-3 h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <ComposedChart data={mcMeses} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#1c1916" vertical={false} />
+                    <XAxis dataKey="nombre" stroke="#57534e" fontSize={10} tickLine={false} axisLine={false} />
+                    <YAxis stroke="#57534e" fontSize={10} tickLine={false} axisLine={false} tickFormatter={(val) => { const abs = Math.abs(val); const sign = val < 0 ? '-' : ''; return sign + '$' + (abs >= 1000000 ? (abs / 1000000).toFixed(1) + 'M' : abs >= 1000 ? (abs / 1000).toFixed(0) + 'k' : abs); }} />
+                    <RechartsTooltip
+                      cursor={{ fill: '#1c1916', opacity: 0.6 }}
+                      contentStyle={{ backgroundColor: '#12100e', borderColor: '#2a2521', borderRadius: '0.75rem', border: '1px solid #2a2521', boxShadow: '0 10px 30px -10px rgba(0,0,0,0.5)' }}
+                      labelStyle={{ color: '#a89e8d', fontSize: 12 }}
+                      labelFormatter={(label, payload) => (payload && payload[0] ? payload[0].payload.nombreLargo : label)}
+                      formatter={(value, name) => [formatCurrency(value), name === 'facturacion' ? 'Ventas' : name === 'montoFacturado' ? 'Facturado ARCA' : 'Ganancia neta']}
+                    />
+                    <Bar dataKey="facturacion" name="facturacion" fill="#f97316" radius={[5, 5, 0, 0]} maxBarSize={24} />
+                    <Bar dataKey="montoFacturado" name="montoFacturado" fill="#38bdf8" radius={[5, 5, 0, 0]} maxBarSize={24} />
+                    <Line type="monotone" dataKey="gananciaNeta" name="gananciaNeta" stroke="#10b981" strokeWidth={2} dot={{ r: 2.5, fill: '#10b981', strokeWidth: 0 }} activeDot={{ r: 4 }} />
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </div>
+
+              {/* Tabla comparativa */}
+              <div className="mt-5 overflow-x-auto custom-scrollbar rounded-xl border border-line/60">
+                <table className="w-full min-w-[1040px] text-left text-[11px] text-textLight">
+                  <thead className="bg-white/[0.03] text-[9px] uppercase tracking-[0.1em] text-stone-500">
+                    <tr>
+                      <th className="px-3 py-2.5 font-bold">Mes</th>
+                      <th className="px-3 py-2.5 font-bold text-right">Ventas</th>
+                      <th className="px-3 py-2.5 font-bold text-right">Var. mes ant.</th>
+                      <th className="px-3 py-2.5 font-bold text-right">Tickets</th>
+                      <th className="px-3 py-2.5 font-bold text-right">Ticket prom.</th>
+                      <th className="px-3 py-2.5 font-bold text-right">Ganancia bruta</th>
+                      <th className="px-3 py-2.5 font-bold text-right">Gastos</th>
+                      <th className="px-3 py-2.5 font-bold text-right">Ganancia neta</th>
+                      <th className="px-3 py-2.5 font-bold text-right">Facturas ARCA</th>
+                      <th className="px-3 py-2.5 font-bold text-right">Facturado ARCA</th>
+                      <th className="px-3 py-2.5 font-bold text-right">% facturado</th>
+                      <th className="px-3 py-2.5 font-bold text-right">Clientes nuevos</th>
+                      <th className="px-3 py-2.5 font-bold">Producto top</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line/50">
+                    {[...mcMeses].reverse().map((m) => (
+                      <tr key={m.mes} className={m.esMesActual ? 'bg-primary/[0.06]' : 'hover:bg-white/[0.02] transition-colors'}>
+                        <td className="px-3 py-2.5 whitespace-nowrap">
+                          <span className="font-bold text-textLight">{m.nombre}</span>
+                          {m.esMesActual && <span className="ml-1.5 text-[8px] font-bold uppercase tracking-wider text-primary bg-primary/10 border border-primary/20 px-1.5 py-0.5 rounded">En curso</span>}
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-bold tabular-nums whitespace-nowrap">{formatCurrency(m.facturacion)}</td>
+                        <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                          {m.variacion?.facturacionPct === null || m.variacion?.facturacionPct === undefined ? (
+                            <span className="text-stone-600">—</span>
+                          ) : (
+                            <span className={'font-bold tabular-nums ' + (m.variacion.facturacionPct >= 0 ? 'text-emerald-400' : 'text-red-400')}>
+                              {m.variacion.facturacionPct >= 0 ? '▲ +' : '▼ '}{String(m.variacion.facturacionPct).replace('.', ',')}%
+                            </span>
+                          )}
+                          {m.variacionAnual?.facturacionPct !== null && m.variacionAnual?.facturacionPct !== undefined && (
+                            <p className="text-[9px] text-stone-500 mt-0.5">vs año ant. {m.variacionAnual.facturacionPct >= 0 ? '+' : ''}{String(m.variacionAnual.facturacionPct).replace('.', ',')}%</p>
+                          )}
+                        </td>
+                        <td className="px-3 py-2.5 text-right tabular-nums text-textMuted whitespace-nowrap">{formatNum(m.tickets)}</td>
+                        <td className="px-3 py-2.5 text-right tabular-nums text-textMuted whitespace-nowrap">{formatCurrency(m.ticketPromedio)}</td>
+                        <td className="px-3 py-2.5 text-right tabular-nums whitespace-nowrap">{formatCurrency(m.gananciaBruta)}</td>
+                        <td className="px-3 py-2.5 text-right tabular-nums text-amber-300/90 whitespace-nowrap">{formatCurrency(m.gastos)}</td>
+                        <td className={'px-3 py-2.5 text-right font-bold tabular-nums whitespace-nowrap ' + (m.gananciaNeta >= 0 ? 'text-emerald-400' : 'text-red-400')}>{formatCurrency(m.gananciaNeta)}</td>
+                        <td className="px-3 py-2.5 text-right tabular-nums text-textMuted whitespace-nowrap">{formatNum(m.facturasCantidad)}</td>
+                        <td className="px-3 py-2.5 text-right tabular-nums text-sky-300/90 whitespace-nowrap">{formatCurrency(m.montoFacturado)}</td>
+                        <td className="px-3 py-2.5 text-right tabular-nums text-textMuted whitespace-nowrap">{m.porcentajeFacturado !== null ? `${String(m.porcentajeFacturado).replace('.', ',')}%` : '—'}</td>
+                        <td className="px-3 py-2.5 text-right tabular-nums text-textMuted whitespace-nowrap">{formatNum(m.clientesNuevos)}</td>
+                        <td className="px-3 py-2.5 text-textMuted max-w-[180px] truncate" title={m.productoTop?.nombre || ''}>
+                          {m.productoTop ? `${m.productoTop.nombre} · ${formatNum(m.productoTop.cantidad)} u.` : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Resumen del período */}
+              <div className="mt-4 grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+                <div className="rounded-xl border border-line/60 bg-white/[0.02] px-3.5 py-2.5">
+                  <p className="text-[9px] uppercase tracking-[0.12em] text-stone-500 font-bold">Ventas del período ({monthlyComparison?.mesesConsultados || monthlyRange} meses)</p>
+                  <p className="text-[15px] font-extrabold text-textLight tabular-nums mt-0.5">{formatCurrency(mcTotales?.facturacion || 0)}</p>
+                </div>
+                <div className="rounded-xl border border-line/60 bg-white/[0.02] px-3.5 py-2.5">
+                  <p className="text-[9px] uppercase tracking-[0.12em] text-stone-500 font-bold">Ganancia neta acumulada</p>
+                  <p className={'text-[15px] font-extrabold tabular-nums mt-0.5 ' + ((mcTotales?.gananciaNeta || 0) >= 0 ? 'text-emerald-400' : 'text-red-400')}>{formatCurrency(mcTotales?.gananciaNeta || 0)}</p>
+                </div>
+                <div className="rounded-xl border border-line/60 bg-white/[0.02] px-3.5 py-2.5">
+                  <p className="text-[9px] uppercase tracking-[0.12em] text-stone-500 font-bold">Promedio mensual</p>
+                  <p className="text-[15px] font-extrabold text-textLight tabular-nums mt-0.5">{formatCurrency(monthlyComparison?.promedioMensualFacturacion || 0)}</p>
+                </div>
+                <div className="rounded-xl border border-line/60 bg-white/[0.02] px-3.5 py-2.5">
+                  <p className="text-[9px] uppercase tracking-[0.12em] text-stone-500 font-bold">Mejor mes</p>
+                  <p className="text-[15px] font-extrabold text-textLight tabular-nums mt-0.5 truncate">
+                    {monthlyComparison?.mejorMes?.nombre || '—'} <span className="text-[11px] font-semibold text-textMuted">· {formatCurrency(monthlyComparison?.mejorMes?.facturacion || 0)}</span>
+                  </p>
+                </div>
+              </div>
+              <p className="mt-3 text-[10px] text-stone-500">
+                Facturación electrónica: comprobantes ARCA emitidos en el ambiente actual ({monthlyComparison?.ambiente || 'produccion'}) y su importe. El mes en curso se compara con meses completos.
+              </p>
+            </>
+          )}
         </div>
       )}
 
